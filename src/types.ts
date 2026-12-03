@@ -7,6 +7,7 @@ export interface Habit {
     frequency: string;
     currentStreak: number;
     longestStreak: number;
+    reminderMinutes?: number | null; // when the mobile app reminds you
 }
 
 export interface Goal {

@@ -60,3 +60,13 @@ export const challengeProgress = (c: Challenge, today: string) => {
 
     return { end, done, elapsed, missed: closedDays - done, rate, streak, status, doneSet };
 };
+
+// Reminder times travel as minutes after midnight; inputs use "HH:MM".
+export const toTime = (minutes: number | null | undefined) =>
+    minutes == null ? '' : `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+export const fromTime = (time: string) => {
+    if (!time) return null;
+    const [h, m] = time.split(':').map(Number);
+    return h * 60 + m;
+};

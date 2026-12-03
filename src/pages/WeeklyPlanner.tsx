@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { habitApi, scorecardApi } from '../api/client';
 import { DayPicker } from '../components/DayPicker';
+import { HabitTime } from '../components/HabitTime';
 import type { Habit, ScorecardLog } from '../types';
-import { WEEKDAYS, addDays, fromKey, plannedDays, toKey, weekStart, weeklyTarget } from '../utils';
+import { WEEKDAYS, addDays, fromKey, fromTime, plannedDays, toKey, weekStart, weeklyTarget } from '../utils';
 
 type PlannedHabit = Habit & { done: Set<string> };
 
@@ -19,6 +20,7 @@ export const WeeklyPlanner = () => {
   const [error, setError] = useState('');
   const [name, setName] = useState('');
   const [days, setDays] = useState<number[]>([]);
+  const [time, setTime] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string; days: number[] } | null>(null);
 
   const load = useCallback(async () => {
@@ -60,9 +62,10 @@ export const WeeklyPlanner = () => {
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || days.length === 0) return;
-    if (await run(() => habitApi.createHabit({ name: name.trim(), description: describe(days), frequency: 'Weekly', type: 'Positive' }))) {
+    if (await run(() => habitApi.createHabit({ name: name.trim(), description: describe(days), frequency: 'Weekly', type: 'Positive', reminderMinutes: fromTime(time) }))) {
       setName('');
       setDays([]);
+      setTime('');
     }
   };
 
@@ -103,6 +106,9 @@ export const WeeklyPlanner = () => {
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="What do you want to do? e.g. Running" aria-label="Task name" className="field block w-full" />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <DayPicker value={days} onChange={setDays} />
+          <label className="flex items-center gap-2 text-sm text-muted">Remind at
+            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="field" />
+          </label>
           <button type="submit" disabled={busy || !name.trim() || days.length === 0} className="btn btn-primary"><Plus className="h-4 w-4" />Add to week</button>
         </div>
         <p className="text-sm text-muted">{days.length === 0 ? 'Pick the days you want to do it.' : `${days.length} time${days.length > 1 ? 's' : ''} a week`}</p>
@@ -152,6 +158,7 @@ export const WeeklyPlanner = () => {
                       );
                     })}
                   </div>
+                  <div className="mt-2"><HabitTime habit={habit} onSaved={load} /></div>
                   {planned.length === 0 && <p className="mt-2 text-xs text-muted">No fixed days yet. Edit to choose them.</p>}
                 </>
               )}

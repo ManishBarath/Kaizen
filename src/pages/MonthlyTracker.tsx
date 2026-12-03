@@ -1,6 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { AreaChart, Area, ResponsiveContainer } from 'recharts';
 import { habitApi, scorecardApi } from '../api/client';
+import { HabitTime } from '../components/HabitTime';
+import { MonthNotes } from '../components/MonthNotes';
+import { loadSetting, saveSetting } from '../settings';
+import { fromTime } from '../utils';
 import { Check, Loader2, Trash2, Plus, GripVertical } from 'lucide-react';
 import type { Habit, ScorecardLog } from '../types';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
@@ -24,7 +28,7 @@ const CircularProgress = ({ percentage }: { percentage: number }) => (
   </div>
 );
 
-function SortableHabitRow({ habit, displayedDays, getWeekData, isCurrentMonthYear, viewMode, handleToggleLog, handleDeleteHabit }: any) {
+function SortableHabitRow({ habit, displayedDays, getWeekData, isCurrentMonthYear, viewMode, handleToggleLog, handleDeleteHabit, reload }: any) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: habit.id });
   const style: React.CSSProperties = {
     transform: CSS.Translate.toString(transform),
@@ -41,7 +45,10 @@ function SortableHabitRow({ habit, displayedDays, getWeekData, isCurrentMonthYea
             <div {...attributes} {...listeners} className="cursor-move touch-none text-muted" aria-label="Reorder habit">
               <GripVertical className="h-4 w-4" />
             </div>
-            <span className="truncate" title={habit.name}>{habit.name}</span>
+            <div className="min-w-0">
+              <span className="block truncate" title={habit.name}>{habit.name}</span>
+              <div className="whitespace-normal"><HabitTime habit={habit} onSaved={reload} /></div>
+            </div>
           </div>
           <button
             onClick={() => { if (window.confirm(`Delete "${habit.name}" and its history?`)) handleDeleteHabit(habit.id); }}
@@ -82,7 +89,7 @@ export const MonthlyTracker = () => {
 
   // Add Habit State
   const [newHabitName, setNewHabitName] = useState('');
-  const [monthlyNotes, setMonthlyNotes] = useState('');
+  const [newHabitTime, setNewHabitTime] = useState('');
 
   // Month and Year State
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
@@ -155,17 +162,6 @@ export const MonthlyTracker = () => {
     setCurrentMonth(Number(e.target.value));
   };
 
-  useEffect(() => {
-    const savedNotes = localStorage.getItem(`NOTES_${currentYear}_${currentMonth}`);
-    setMonthlyNotes(savedNotes ?? '');
-  }, [currentYear, currentMonth]);
-
-  const handleNotesChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const val = e.target.value;
-    setMonthlyNotes(val);
-    localStorage.setItem(`NOTES_${currentYear}_${currentMonth}`, val);
-  };
-
   const fetchData = useCallback(async () => {
     try {
       const { data: userHabits } = await habitApi.getUserHabits();
@@ -192,21 +188,14 @@ export const MonthlyTracker = () => {
         enrichedHabits.push({ ...habit, logs: logsMap, goalForMonth: daysInMonthCount, completedThisMonth });
       });
 
-      const savedOrderStr = localStorage.getItem('HABITS_ORDER');
-      if (savedOrderStr) {
-        try {
-          const savedOrder = JSON.parse(savedOrderStr) as string[];
-          enrichedHabits.sort((a, b) => {
-            const indexA = savedOrder.indexOf(a.id);
-            const indexB = savedOrder.indexOf(b.id);
-            if (indexA === -1 && indexB === -1) return 0;
-            if (indexA === -1) return 1;
-            if (indexB === -1) return -1;
-            return indexA - indexB;
-          });
-        } catch (e) {
-          console.error('Failed to parse habits order', e);
-        }
+      try {
+        // An older server has no shared settings yet, so fall back to this browser's order.
+        const saved = await loadSetting('habitOrder', 'HABITS_ORDER').catch(() => localStorage.getItem('HABITS_ORDER') ?? '');
+        const order: string[] = saved ? JSON.parse(saved) : [];
+        const rank = (id: string) => (order.indexOf(id) === -1 ? order.length : order.indexOf(id));
+        enrichedHabits.sort((a, b) => rank(a.id) - rank(b.id));
+      } catch (e) {
+        console.error('Failed to read habit order', e);
       }
 
       setHabitsData(enrichedHabits);
@@ -264,9 +253,11 @@ export const MonthlyTracker = () => {
         name: newHabitName,
         description: '',
         frequency: 'Daily',
-        type: 'Positive'
+        type: 'Positive',
+        reminderMinutes: fromTime(newHabitTime)
       });
       setNewHabitName('');
+      setNewHabitTime('');
       void fetchData(); // Refresh table
     } catch (error) {
       console.error('Failed to create new habit:', error);
@@ -297,7 +288,7 @@ export const MonthlyTracker = () => {
         const oldIndex = items.findIndex(h => h.id === active.id);
         const newIndex = items.findIndex(h => h.id === over.id);
         const newItems = arrayMove(items, oldIndex, newIndex);
-        localStorage.setItem('HABITS_ORDER', JSON.stringify(newItems.map(h => h.id)));
+        saveSetting('habitOrder', JSON.stringify(newItems.map(h => h.id))).catch((e) => console.error('Failed to save habit order', e));
         return newItems;
       });
     }
@@ -388,8 +379,9 @@ export const MonthlyTracker = () => {
       </div>
 
       <div className="card overflow-hidden !p-0">
-        <form onSubmit={handleAddNewHabit} className="flex gap-2 border-b border-line p-3">
+        <form onSubmit={handleAddNewHabit} className="flex flex-wrap gap-2 border-b border-line p-3">
           <input value={newHabitName} onChange={(e) => setNewHabitName(e.target.value)} placeholder="Add a daily habit" aria-label="New habit name" className="field min-w-0 flex-1" />
+          <input type="time" value={newHabitTime} onChange={(e) => setNewHabitTime(e.target.value)} aria-label="Reminder time (optional)" title="Reminder time for the phone app (optional)" className="field" />
           <button type="submit" className="btn btn-primary"><Plus className="h-4 w-4" />Add</button>
         </form>
         {habitsData.length === 0 ? (
@@ -416,7 +408,7 @@ export const MonthlyTracker = () => {
                 <SortableContext items={habitsData.map(h => h.id)} strategy={verticalListSortingStrategy}>
                   <tbody>
                     {habitsData.map((habit) => (
-                      <SortableHabitRow key={habit.id} habit={habit} displayedDays={displayedDays} getWeekData={getWeekData} isCurrentMonthYear={isCurrentMonthYear} viewMode={viewMode} handleToggleLog={handleToggleLog} handleDeleteHabit={handleDeleteHabit} />
+                      <SortableHabitRow key={habit.id} habit={habit} displayedDays={displayedDays} getWeekData={getWeekData} isCurrentMonthYear={isCurrentMonthYear} viewMode={viewMode} handleToggleLog={handleToggleLog} handleDeleteHabit={handleDeleteHabit} reload={fetchData} />
                     ))}
                   </tbody>
                 </SortableContext>
@@ -439,8 +431,7 @@ export const MonthlyTracker = () => {
           </div>
         </div>
         <div className="card flex min-h-48 flex-col">
-          <label htmlFor="month-notes" className="eyebrow">Notes for this month</label>
-          <textarea id="month-notes" value={monthlyNotes} onChange={handleNotesChange} placeholder="Add some notes" className="field mt-3 flex-1 resize-none" />
+          <MonthNotes key={`${currentYear}-${currentMonth}`} year={currentYear} month={currentMonth} />
         </div>
       </div>
     </div>

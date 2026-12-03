@@ -44,6 +44,16 @@ export const habitGoalApi = {
     set: (habitId: string, goalId: string | null) => api.put(`/habits/${habitId}/goal`, { goalId }),
 };
 
+export const habitReminderApi = {
+    set: (habitId: string, minutes: number | null) => api.put(`/habits/${habitId}/reminder`, { minutes }),
+};
+
+// Preferences shared with the mobile app.
+export const settingsApi = {
+    getAll: () => api.get<Record<string, string>>('/settings'),
+    set: (key: string, value: string) => api.put(`/settings/${key}`, { value }),
+};
+
 export const scorecardApi = {
     logScorecard: (data: { habitId: string, logDate: string, completionStatus: string }) => 
         api.post('/scorecard/log', data),

@@ -8,7 +8,7 @@ import { JournalEditor } from '../components/JournalEditor';
 import { MonthCalendar, monthGrid } from '../components/MonthCalendar';
 import { TaskList } from '../components/TaskList';
 import type { Challenge, Goal, Habit, Task } from '../types';
-import { addDays, challengeProgress, fromKey, plannedDays, toKey, weekdayIndex, weekStart, weeklyTarget } from '../utils';
+import { addDays, challengeProgress, fromKey, plannedDays, toKey, toTime, weekdayIndex, weekStart, weeklyTarget } from '../utils';
 
 export const Today = () => {
   const today = toKey(new Date());
@@ -140,7 +140,8 @@ export const Today = () => {
             {daily.map((h) => (
               <div key={h.id} className="flex items-center gap-3 pt-3">
                 <CheckButton checked={h.done.has(date)} disabled={isFuture} label={h.name} onClick={() => toggleHabit(h)} />
-                <span>{h.name}</span>
+                <span className="min-w-0 flex-1 truncate">{h.name}</span>
+                {h.reminderMinutes != null && <span className="text-sm text-muted">{toTime(h.reminderMinutes)}</span>}
               </div>
             ))}
             {daily.length === 0 && <p className="pt-3 text-sm text-muted">No daily habits yet.</p>}
@@ -158,6 +159,7 @@ export const Today = () => {
                 <div key={h.id} className="flex items-center gap-3 pt-3">
                   <CheckButton checked={h.done.has(date)} disabled={isFuture} label={h.name} onClick={() => toggleHabit(h)} />
                   <span className="min-w-0 flex-1 truncate">{h.name}</span>
+                  {h.reminderMinutes != null && <span className="text-sm text-muted">{toTime(h.reminderMinutes)}</span>}
                   {isPlanned(h) && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">planned</span>}
                   <span className={`text-sm ${target && count >= target ? 'font-semibold text-accent' : 'text-muted'}`}>{count}{target ? ` / ${target}` : ''} this week</span>
                 </div>
