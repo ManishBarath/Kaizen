@@ -11,7 +11,7 @@ export interface Habit {
 export interface Goal {
     id: string;
     title: string;
-    motivationWhy: string;
+    motivationWhy: string | null;
     termType: string;
     targetDate: string | null;
     status: string;

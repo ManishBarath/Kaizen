@@ -2,7 +2,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { Auth } from './pages/Auth';
 import { MonthlyTracker } from './pages/MonthlyTracker';
-import { GoalsTracker } from './pages/GoalsTracker';
+import { WeeklyPlanner } from './pages/WeeklyPlanner';
+import { Goals } from './pages/Goals';
 import { Whiteboard } from './pages/Whiteboard';
 import { DailyJournal } from './pages/DailyJournal';
 import { getToken } from './api/session';
@@ -38,7 +39,8 @@ function App() {
             <Route path="/challenges" element={<Challenges />} />
             <Route path="/monthly" element={<MonthlyTracker />} />
             <Route path="/daily" element={<DailyJournal />} />
-            <Route path="/goals" element={<GoalsTracker />} />
+            <Route path="/weekly" element={<WeeklyPlanner />} />
+            <Route path="/goals" element={<Goals />} />
             <Route path="/whiteboard" element={<Whiteboard />} />
           </Route>
         </Routes>

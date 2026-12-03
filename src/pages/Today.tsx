@@ -6,7 +6,7 @@ import { JournalEditor } from '../components/JournalEditor';
 import { MonthCalendar, monthGrid } from '../components/MonthCalendar';
 import { TaskList } from '../components/TaskList';
 import type { Challenge, Habit, ScorecardLog, Task } from '../types';
-import { addDays, challengeProgress, fromKey, toKey, weekStart, weeklyTarget } from '../utils';
+import { addDays, challengeProgress, fromKey, plannedDays, toKey, weekdayIndex, weekStart, weeklyTarget } from '../utils';
 
 type TrackedHabit = Habit & { done: Set<string> };
 
@@ -88,7 +88,8 @@ export const Today = () => {
   const isFuture = date > today;
   const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart(date), i));
   const daily = habits.filter((h) => h.frequency === 'Daily');
-  const weekly = habits.filter((h) => h.frequency === 'Weekly');
+  const isPlanned = (h: Habit) => plannedDays(h).includes(weekdayIndex(date));
+  const weekly = habits.filter((h) => h.frequency === 'Weekly').sort((a, b) => Number(isPlanned(b)) - Number(isPlanned(a)));
   const running = challenges
     .map((c) => ({ c, p: challengeProgress(c, today) }))
     .filter(({ c, p }) => !c.abandonedOn && date >= c.startDate && date <= p.end);
@@ -134,8 +135,8 @@ export const Today = () => {
 
           <section className="card">
             <div className="flex items-center justify-between">
-              <h2 className="font-semibold">Times per week</h2>
-              <Link to="/goals" className="text-sm text-accent">Manage</Link>
+              <h2 className="font-semibold">Weekly plan</h2>
+              <Link to="/weekly" className="text-sm text-accent">Manage</Link>
             </div>
             {weekly.map((h) => {
               const count = week.filter((d) => h.done.has(d)).length;
@@ -144,11 +145,12 @@ export const Today = () => {
                 <div key={h.id} className="flex items-center gap-3 pt-3">
                   <CheckButton checked={h.done.has(date)} disabled={isFuture} label={h.name} onClick={() => toggleHabit(h)} />
                   <span className="min-w-0 flex-1 truncate">{h.name}</span>
+                  {isPlanned(h) && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">planned</span>}
                   <span className={`text-sm ${target && count >= target ? 'font-semibold text-accent' : 'text-muted'}`}>{count}{target ? ` / ${target}` : ''} this week</span>
                 </div>
               );
             })}
-            {weekly.length === 0 && <p className="pt-3 text-sm text-muted">Add one such as "Running, 3 times a week".</p>}
+            {weekly.length === 0 && <p className="pt-3 text-sm text-muted">Plan one such as "Running" on Mon, Wed and Fri.</p>}
           </section>
 
           <section className="card">

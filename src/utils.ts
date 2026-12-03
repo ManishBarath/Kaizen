@@ -20,9 +20,19 @@ export const daysBetween = (from: string, to: string) =>
 
 export const weekStart = (key: string) => addDays(key, -((fromKey(key).getDay() + 6) % 7));
 
-// Weekly habits keep their times-per-week target in the description as "Goal:N".
+export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+// Weekly habits keep their schedule in the description: "Days:0,2,4" (0 = Monday).
+// Older entries use "Goal:N", a times-per-week target without fixed days.
+export const plannedDays = (habit: Habit) =>
+    habit.description?.startsWith('Days:')
+        ? habit.description.slice(5).split(',').filter(Boolean).map(Number)
+        : [];
+
 export const weeklyTarget = (habit: Habit) =>
-    habit.description?.startsWith('Goal:') ? parseInt(habit.description.slice(5)) || 0 : 0;
+    habit.description?.startsWith('Goal:') ? parseInt(habit.description.slice(5)) || 0 : plannedDays(habit).length;
+
+export const weekdayIndex = (key: string) => (fromKey(key).getDay() + 6) % 7;
 
 export type ChallengeStatus = 'upcoming' | 'active' | 'succeeded' | 'failed' | 'abandoned';
 

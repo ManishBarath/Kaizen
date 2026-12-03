@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { endSession, getToken } from './session';
-import type { Challenge, Task } from '../types';
+import type { Challenge, Goal, Task } from '../types';
 
 const api = axios.create({
     baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5181/api', // .NET API URL
@@ -50,6 +50,8 @@ export const goalApi = {
     getUserGoals: () => api.get('/goals'),
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     createGoal: (data: any) => api.post('/goals', data),
+    updateGoal: ({ id, ...data }: Goal) => api.put(`/goals/${id}`, data),
+    deleteGoal: (id: string) => api.delete(`/goals/${id}`),
 };
 
 export const journalApi = {
