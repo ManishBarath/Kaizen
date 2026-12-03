@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Sidebar } from '../components/Sidebar';
-import { Check, Calendar, Trash2, Loader2, Flag, Target, TrendingUp, Plus } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { Check, Calendar, Trash2, Loader2, Plus } from 'lucide-react';
 import { habitApi, scorecardApi } from '../api/client';
 import type { Habit, ScorecardLog } from '../types';
 
@@ -16,6 +15,10 @@ export const GoalsTracker = () => {
   const [rows, setRows] = useState<WeeklyRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const rowsRef = useRef<WeeklyRow[]>([]);
+  // Saves for one row run in order, so a second blur cannot create a duplicate habit.
+  const saveChains = useRef(new Map<string, Promise<string | null>>());
+  const serverIds = useRef(new Map<string, string>());
   const days = ['MON', 'TUES', 'WED', 'THUR', 'FRI', 'SAT', 'SUN'];
 
   // Current week calculation (Start = Monday, End = Sunday)
@@ -43,10 +46,7 @@ export const GoalsTracker = () => {
 
   const fetchData = useCallback(async () => {
     try {
-      const userId = localStorage.getItem('USER_ID');
-      if (!userId) return;
-
-      const { data: userHabits } = await habitApi.getUserHabits(userId);
+      const { data: userHabits } = await habitApi.getUserHabits();
       const weeklyHabits = userHabits.filter((h: Habit) => h.frequency === 'Weekly');
 
       const logPromises = weeklyHabits.map((h: Habit) => scorecardApi.getHabitScorecard(h.id));
@@ -109,115 +109,95 @@ export const GoalsTracker = () => {
     void fetchData();
   }, [fetchData]);
 
+  useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
+
   const handleActionChange = (id: string, value: string) => {
-    setRows(rows.map(row => row.id === id ? { ...row, action: value } : row));
+    setRows(prev => prev.map(row => row.id === id ? { ...row, action: value } : row));
   };
 
   const handleGoalChange = (id: string, value: string) => {
-    setRows(rows.map(row => row.id === id ? { ...row, goal: value } : row));
+    setRows(prev => prev.map(row => row.id === id ? { ...row, goal: value } : row));
   };
 
-  const saveRowToBackend = async (row: WeeklyRow) => {
-    if (!row.action.trim()) return row; // Don't save empty rows
-    const userId = localStorage.getItem('USER_ID');
-    if (!userId) return row;
+  const serverIdOf = (row: WeeklyRow) => (row.isBackend ? row.id : serverIds.current.get(row.id) ?? null);
 
+  // The row keeps its local id after creation (so inputs keep focus); the server id is tracked separately.
+  const persistRow = async (id: string) => {
+    const row = rowsRef.current.find(r => r.id === id);
+    if (!row) return null;
+    const serverId = serverIdOf(row);
+    if (!row.action.trim()) return serverId;
+
+    const fields = { name: row.action.trim(), description: row.goal ? `Goal:${row.goal}` : '' };
     try {
       setIsSaving(true);
-      if (row.isBackend) {
-        await habitApi.updateHabit(row.id, {
-          id: row.id,
-          name: row.action.trim(),
-          description: row.goal ? `Goal:${row.goal}` : '',
-        });
-        return row;
-      } else {
-        const res = await habitApi.createHabit({
-          userId: userId,
-          name: row.action.trim(),
-          description: row.goal ? `Goal:${row.goal}` : '',
-          frequency: 'Weekly',
-          type: 'Positive'
-        });
-        // Returns { Id: 'guid' }
-        return { ...row, id: res.data.id || row.id, isBackend: true };
+      if (serverId) {
+        await habitApi.updateHabit(serverId, { id: serverId, ...fields });
+        return serverId;
       }
+      const res = await habitApi.createHabit({ ...fields, frequency: 'Weekly', type: 'Positive' });
+      serverIds.current.set(id, res.data.id);
+      return res.data.id as string;
     } catch (error) {
       console.error('Failed to create/update habit:', error);
+      return serverId;
     } finally {
       setIsSaving(false);
     }
-    return row;
   };
 
-  const handleBlurRow = async (id: string) => {
-    const row = rows.find(r => r.id === id);
-    if (!row) return;
-    const updatedRow = await saveRowToBackend(row);
-    if (updatedRow.isBackend) {
-      setRows(prev => prev.map(r => r.id === id ? updatedRow : r));
-    }
+  const saveRow = (id: string) => {
+    const next = (saveChains.current.get(id) ?? Promise.resolve(null)).then(() => persistRow(id));
+    saveChains.current.set(id, next);
+    return next;
   };
 
   const handleDeleteRow = async (id: string) => {
-    const row = rows.find(r => r.id === id);
-    if (row && row.isBackend) {
+    await saveChains.current.get(id);
+    const row = rowsRef.current.find(r => r.id === id);
+    const serverId = row && serverIdOf(row);
+    if (serverId) {
       try {
-        await habitApi.deleteHabit(id);
+        await habitApi.deleteHabit(serverId);
       } catch (error) {
         console.error('Failed to delete backend habit:', error);
         return;
       }
     }
-    setRows(rows.filter(r => r.id !== id));
+    setRows(prev => prev.filter(r => r.id !== id));
   };
 
   const handleToggleDaily = async (rowId: string, dayIndex: number) => {
-    let row = rows.find(r => r.id === rowId);
+    const row = rowsRef.current.find(r => r.id === rowId);
     if (!row) return;
 
-    // If it's a frontend-only row, save it first before tracking log!
-    if (!row.isBackend && row.action.trim()) {
-      row = await saveRowToBackend(row);
-      setRows(prev => prev.map(r => r.id === rowId ? row! : r));
-    }
-
-    if (!row || !row.isBackend) return; // Cannot check an empty unsaved row
-
-    const userId = localStorage.getItem('USER_ID');
-    if (!userId) return;
+    const habitId = serverIdOf(row) ?? await saveRow(rowId);
+    if (!habitId) return; // Cannot check an empty unsaved row
 
     const existingLog = row.logs[dayIndex];
     const newStatus = existingLog?.completionStatus === 'Completed' ? 'Skipped' : 'Completed';
-    const logDate = getDateForDayIndex(dayIndex).toISOString();
+    const setLog = (log: ScorecardLog | undefined) => setRows(prev => prev.map(r => {
+      if (r.id !== rowId) return r;
+      const logs = { ...r.logs };
+      if (log) logs[dayIndex] = log;
+      else delete logs[dayIndex];
+      return { ...r, logs };
+    }));
 
     // Optimistic update
-    const optimisticRows = rows.map(r => {
-      if (r.id === row!.id) {
-        return {
-          ...r,
-          logs: {
-            ...r.logs,
-            [dayIndex]: { ...existingLog, completionStatus: newStatus } as ScorecardLog
-          }
-        };
-      }
-      return r;
-    });
-    setRows(optimisticRows);
+    setLog({ ...existingLog, completionStatus: newStatus } as ScorecardLog);
 
     try {
       await scorecardApi.logScorecard({
-        habitId: row!.id,
-        userId: userId,
-        logDate: logDate,
+        habitId,
+        logDate: getDateForDayIndex(dayIndex).toISOString(),
         completionStatus: newStatus
       });
-      // Optionally refetch or trust optimistic UI
     } catch (error) {
       console.error('Failed to toggle:', error);
-      // Revert if error
-      setRows(rows);
+      setLog(existingLog);
     }
   };
 
@@ -241,154 +221,100 @@ export const GoalsTracker = () => {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-linear-to-br from-sky-50 via-blue-50 to-indigo-100 dark:bg-slate-950 pb-16 md:pb-0">
-        <div className="flex flex-col md:flex-row min-h-screen">
-          <Sidebar />
-          <div className="flex-1 flex items-center justify-center">
-            <Loader2 className="w-10 h-10 animate-spin text-slate-900 dark:text-white" />
-          </div>
-        </div>
-      </div>
-    );
+    return <div className="flex justify-center py-24"><Loader2 className="h-8 w-8 animate-spin text-accent" /></div>;
   }
 
+  const totalAchieved = rows.reduce((acc, row) => acc + Object.values(row.logs).filter(l => l.completionStatus === 'Completed').length, 0);
+  const totalGoal = rows.reduce((acc, row) => acc + (parseInt(row.goal) || 0), 0);
+
   return (
-    <div className="min-h-screen bg-linear-to-br from-sky-50 via-blue-50 to-indigo-100 dark:bg-slate-950 pb-16 md:pb-0">
-      <div className="flex flex-col md:flex-row min-h-screen">
-        <Sidebar />
-        <main className="flex-1 px-4 py-8 sm:px-6 lg:px-10">
-          <div className="mx-auto max-w-6xl space-y-8">
-            <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white p-6 sm:p-8 shadow-[0_20px_50px_rgba(15,23,42,0.08)]">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <p className="text-xs uppercase tracking-[0.3em] text-slate-400">Weekly Goals</p>
-                  <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Weekly rhythm</h1>
-                  <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Track actions and keep momentum visible.</p>
-                </div>
-                <div className="flex items-center gap-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 shadow-sm">
-                  <Calendar className="h-4 w-4 text-slate-400" />
-                  {startOfWeek.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                  <span className="text-slate-400">—</span>
-                  {endOfWeek.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                </div>
-              </div>
+    <div className="page">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="eyebrow">Goals</p>
+          <h1 className="page-title mt-1">This week</h1>
+        </div>
+        <p className="flex items-center gap-2 text-sm text-muted">
+          <Calendar className="h-4 w-4" />
+          {startOfWeek.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – {endOfWeek.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+        </p>
+      </div>
 
-              <div className="mt-8 overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-blue-50 dark:bg-slate-950">
-                <table className="w-full text-sm text-left">
-                  <thead className="bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400">
-                    <tr>
-                      <th className="py-3 px-4 font-semibold">Action</th>
-                      {days.map(day => (
-                        <th key={day} className="py-3 px-2 text-center text-xs font-semibold uppercase tracking-wider">{day}</th>
-                      ))}
-                      <th className="py-3 px-3 text-center text-xs font-semibold uppercase tracking-wider">Achieved</th>
-                      <th className="py-3 px-3 text-center text-xs font-semibold uppercase tracking-wider">Goal</th>
-                      <th className="py-3 px-3 text-center text-xs font-semibold uppercase tracking-wider">Net</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {rows.map((row, index) => {
-                      const achieved = Object.values(row.logs).filter(l => l.completionStatus === 'Completed').length;
-                      const parsedGoalNum = parseInt(row.goal) || 0;
-                      const net = parsedGoalNum > 0 ? achieved - parsedGoalNum : 0;
+      <div className="card overflow-x-auto !p-0">
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr>
+              <th className="eyebrow sticky left-0 z-10 bg-surface px-4 py-3">Action</th>
+              {days.map(day => <th key={day} className="eyebrow px-1 text-center">{day.slice(0, 3)}</th>)}
+              <th className="eyebrow px-2 text-center">Done</th>
+              <th className="eyebrow px-2 text-center">Goal</th>
+              <th className="eyebrow px-2 text-center">Net</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => {
+              const achieved = Object.values(row.logs).filter(l => l.completionStatus === 'Completed').length;
+              const goal = parseInt(row.goal) || 0;
+              const net = goal > 0 ? achieved - goal : 0;
 
-                      return (
-                        <tr key={row.id} className="group hover:bg-blue-50 dark:hover:bg-slate-900">
-                          <td className="p-0 relative">
-                            <div className="flex items-center w-full h-12">
-                              <input
-                                id={`action-input-${row.id}`}
-                                type="text"
-                                placeholder="Enter new action..."
-                                value={row.action}
-                                onChange={(e) => handleActionChange(row.id, e.target.value)}
-                                onBlur={() => handleBlurRow(row.id)}
-                                onKeyDown={(e) => handleKeyDown(e, index)}
-                                className="w-full h-full px-4 outline-none bg-transparent text-slate-900 placeholder:text-slate-400 dark:text-white"
-                              />
-                              <button
-                                onClick={() => handleDeleteRow(row.id)}
-                                className="absolute right-3 opacity-0 group-hover:opacity-100 p-1.5 rounded-md text-slate-400 hover:text-red-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                                title="Delete Action"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </td>
-                          {days.map((_, i) => (
-                            <td key={i} className="p-0 border-l border-slate-100 dark:border-slate-800">
-                              <label className="flex items-center justify-center w-full h-12 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-                                <input
-                                  type="checkbox"
-                                  className="peer sr-only"
-                                  checked={row.logs[i]?.completionStatus === 'Completed'}
-                                  onChange={() => handleToggleDaily(row.id, i)}
-                                />
-                                <div className="w-4 h-4 rounded-sm border border-slate-300 bg-white dark:bg-slate-900 flex items-center justify-center transition-all peer-checked:bg-blue-600 peer-checked:border-blue-600 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-400 peer-focus-visible:ring-offset-2 dark:peer-checked:bg-blue-600 dark:peer-checked:border-blue-600">
-                                  <Check className="w-3 h-3 text-white opacity-0 peer-checked:opacity-100" strokeWidth={3} />
-                                </div>
-                              </label>
-                            </td>
-                          ))}
-                          <td className="p-0 border-l border-slate-100 dark:border-slate-800">
-                            <div className="w-full h-12 flex items-center justify-center text-slate-900 dark:text-white font-semibold">
-                              {achieved || 0}
-                            </div>
-                          </td>
-                          <td className="p-0 border-l border-slate-100 dark:border-slate-800">
-                            <input
-                              type="text"
-                              value={row.goal}
-                              onChange={(e) => handleGoalChange(row.id, e.target.value)}
-                              onBlur={() => handleBlurRow(row.id)}
-                              placeholder="-"
-                              className="w-full h-12 text-center outline-none bg-transparent text-slate-600 dark:text-slate-300"
-                            />
-                          </td>
-                          <td className="p-0 border-l border-slate-100 dark:border-slate-800">
-                            <div className={`w-full h-12 flex items-center justify-center font-semibold ${net > 0 ? 'text-emerald-600' : net < 0 ? 'text-red-500' : 'text-slate-500'}`}>
-                              {net > 0 ? `+${net}` : net}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              return (
+                <tr key={row.id} className="group border-t border-line">
+                  <td className="sticky left-0 z-10 min-w-40 border-r border-line bg-surface sm:min-w-52">
+                    <input
+                      id={`action-input-${row.id}`}
+                      type="text"
+                      placeholder="New weekly action"
+                      value={row.action}
+                      onChange={(e) => handleActionChange(row.id, e.target.value)}
+                      onBlur={() => void saveRow(row.id)}
+                      onKeyDown={(e) => handleKeyDown(e, index)}
+                      className="h-12 w-full bg-transparent pl-4 pr-10 outline-none placeholder:text-muted focus:bg-subtle"
+                    />
+                    <button
+                      onClick={() => { if (!row.isBackend || window.confirm(`Delete "${row.action}" and its history?`)) handleDeleteRow(row.id); }}
+                      className="icon-btn absolute right-1 top-2 p-1.5 hover:text-danger md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+                      aria-label="Delete action"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </td>
+                  {days.map((day, i) => {
+                    const checked = row.logs[i]?.completionStatus === 'Completed';
+                    return (
+                      <td key={day} className="px-1 text-center">
+                        <button
+                          onClick={() => handleToggleDaily(row.id, i)}
+                          aria-label={`${row.action || 'Action'}, ${day}`}
+                          aria-pressed={checked}
+                          className={`inline-flex h-7 w-7 items-center justify-center rounded-md border ${checked ? 'border-accent bg-accent text-accent-ink' : 'border-line hover:border-accent'}`}
+                        >
+                          {checked && <Check className="h-4 w-4" strokeWidth={3} />}
+                        </button>
+                      </td>
+                    );
+                  })}
+                  <td className="text-center font-semibold">{achieved}</td>
+                  <td>
+                    <input type="text" inputMode="numeric" value={row.goal} onChange={(e) => handleGoalChange(row.id, e.target.value)} onBlur={() => void saveRow(row.id)} placeholder="-" aria-label="Weekly goal" className="h-12 w-14 bg-transparent text-center outline-none focus:bg-subtle" />
+                  </td>
+                  <td className={`px-2 text-center font-semibold ${net > 0 ? 'text-accent' : net < 0 ? 'text-danger' : 'text-muted'}`}>{net > 0 ? `+${net}` : net}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
 
-              <div className="mt-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <button
-                  onClick={() => setRows([...rows, { id: `temp-${Date.now()}`, action: '', logs: {}, goal: '', isBackend: false }])}
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800"
-                >
-                  <Plus className="w-4 h-4" />
-                  Add Row
-                </button>
-
-                <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
-                  <div className="flex items-center gap-2">
-                    {isSaving && <Loader2 className="w-4 h-4 animate-spin text-slate-400" />}
-                    <span className="uppercase tracking-[0.2em] text-slate-400">Summary</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Target className="w-3.5 h-3.5 text-slate-400" />
-                    Achieved: {Math.max(0, rows.reduce((acc, row) => acc + Object.values(row.logs).filter(l => l.completionStatus === 'Completed').length, 0))}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Flag className="w-3.5 h-3.5 text-slate-400" />
-                    Goal: {rows.reduce((acc, row) => acc + (parseInt(row.goal) || 0), 0)}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <TrendingUp className="w-3.5 h-3.5 text-slate-400" />
-                    Net: {rows.reduce((acc, row) => acc + Object.values(row.logs).filter(l => l.completionStatus === 'Completed').length, 0) - rows.reduce((acc, row) => acc + (parseInt(row.goal) || 0), 0)}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </main>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <button onClick={() => setRows([...rows, { id: `temp-${Date.now()}`, action: '', logs: {}, goal: '', isBackend: false }])} className="btn">
+          <Plus className="h-4 w-4" />Add row
+        </button>
+        <p className="flex items-center gap-4 text-sm text-muted">
+          {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+          <span>Done {totalAchieved}</span>
+          <span>Goal {totalGoal}</span>
+          <span>Net {totalAchieved - totalGoal}</span>
+        </p>
       </div>
     </div>
   );

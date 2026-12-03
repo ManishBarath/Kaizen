@@ -1,0 +1,87 @@
+import { Activity, BookOpen, CalendarCheck, LogOut, Moon, StickyNote, Sun, Target } from 'lucide-react';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { endSession } from '../api/session';
+import { useTheme } from '../theme';
+
+const NAV_ITEMS = [
+  { path: '/monthly', label: 'Habits', icon: CalendarCheck },
+  { path: '/daily', label: 'Journal', icon: BookOpen },
+  { path: '/goals', label: 'Goals', icon: Target },
+  { path: '/whiteboard', label: 'Board', icon: StickyNote },
+];
+
+// Sidebar on wide screens, top bar plus bottom tabs on phones.
+export const AppShell = () => {
+  const { isDark, toggle } = useTheme();
+  const navigate = useNavigate();
+
+  const logout = () => {
+    endSession();
+    navigate('/auth');
+  };
+
+  const brand = (
+    <span className="flex items-center gap-2 text-lg font-semibold">
+      <Activity className="h-5 w-5 text-accent" />
+      Kaizen
+    </span>
+  );
+
+  const actions = (
+    <>
+      <button className="icon-btn" onClick={toggle} aria-label={isDark ? 'Use light theme' : 'Use dark theme'}>
+        {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+      </button>
+      <button className="icon-btn" onClick={logout} aria-label="Log out">
+        <LogOut className="h-5 w-5" />
+      </button>
+    </>
+  );
+
+  return (
+    <div className="min-h-screen md:flex">
+      <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r border-line bg-surface p-4 md:flex">
+        <div className="px-3 py-2">{brand}</div>
+        <nav className="mt-6 flex-1 space-y-1">
+          {NAV_ITEMS.map(({ path, label, icon: Icon }) => (
+            <NavLink
+              key={path}
+              to={path}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${isActive ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-subtle hover:text-ink'}`
+              }
+            >
+              <Icon className="h-5 w-5" />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="flex gap-1 border-t border-line pt-3">{actions}</div>
+      </aside>
+
+      <header className="flex items-center justify-between border-b border-line bg-surface px-4 py-2 md:hidden">
+        {brand}
+        <div className="flex gap-1">{actions}</div>
+      </header>
+
+      <main className="min-w-0 flex-1 pb-20 md:pb-0">
+        <Outlet />
+      </main>
+
+      <nav className="fixed inset-x-0 bottom-0 z-50 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
+        {NAV_ITEMS.map(({ path, label, icon: Icon }) => (
+          <NavLink
+            key={path}
+            to={path}
+            className={({ isActive }) =>
+              `flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-medium ${isActive ? 'text-accent' : 'text-muted'}`
+            }
+          >
+            <Icon className="h-5 w-5" />
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  );
+};
