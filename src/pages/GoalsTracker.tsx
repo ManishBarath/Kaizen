@@ -231,7 +231,7 @@ export const GoalsTracker = () => {
     <div className="page">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="eyebrow">Goals</p>
+          <p className="eyebrow">Times per week</p>
           <h1 className="page-title mt-1">This week</h1>
         </div>
         <p className="flex items-center gap-2 text-sm text-muted">
@@ -247,7 +247,7 @@ export const GoalsTracker = () => {
               <th className="eyebrow sticky left-0 z-10 bg-surface px-4 py-3">Action</th>
               {days.map(day => <th key={day} className="eyebrow px-1 text-center">{day.slice(0, 3)}</th>)}
               <th className="eyebrow px-2 text-center">Done</th>
-              <th className="eyebrow px-2 text-center">Goal</th>
+              <th className="eyebrow px-2 text-center">Target</th>
               <th className="eyebrow px-2 text-center">Net</th>
             </tr>
           </thead>
@@ -263,7 +263,7 @@ export const GoalsTracker = () => {
                     <input
                       id={`action-input-${row.id}`}
                       type="text"
-                      placeholder="New weekly action"
+                      placeholder="e.g. Running"
                       value={row.action}
                       onChange={(e) => handleActionChange(row.id, e.target.value)}
                       onBlur={() => void saveRow(row.id)}
@@ -295,7 +295,7 @@ export const GoalsTracker = () => {
                   })}
                   <td className="text-center font-semibold">{achieved}</td>
                   <td>
-                    <input type="text" inputMode="numeric" value={row.goal} onChange={(e) => handleGoalChange(row.id, e.target.value)} onBlur={() => void saveRow(row.id)} placeholder="-" aria-label="Weekly goal" className="h-12 w-14 bg-transparent text-center outline-none focus:bg-subtle" />
+                    <input type="text" inputMode="numeric" value={row.goal} onChange={(e) => handleGoalChange(row.id, e.target.value)} onBlur={() => void saveRow(row.id)} placeholder="-" aria-label="Times per week" className="h-12 w-14 bg-transparent text-center outline-none focus:bg-subtle" />
                   </td>
                   <td className={`px-2 text-center font-semibold ${net > 0 ? 'text-accent' : net < 0 ? 'text-danger' : 'text-muted'}`}>{net > 0 ? `+${net}` : net}</td>
                 </tr>

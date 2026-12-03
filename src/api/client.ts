@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { endSession, getToken } from './session';
+import type { Challenge, Task } from '../types';
 
 const api = axios.create({
     baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5181/api', // .NET API URL
@@ -61,4 +62,21 @@ export const whiteboardApi = {
     getNotes: () => api.get('/whiteboard'),
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     syncNotes: (data: any) => api.post('/whiteboard/sync', data),
+};
+
+export const taskApi = {
+    getRange: (from: string, to: string) => api.get<Task[]>('/tasks', { params: { from, to } }),
+    create: (data: Omit<Task, 'id'>) => api.post<Task>('/tasks', data),
+    update: ({ id, ...data }: Task) => api.put(`/tasks/${id}`, data),
+    remove: (id: string) => api.delete(`/tasks/${id}`),
+};
+
+export const challengeApi = {
+    getAll: () => api.get<Challenge[]>('/challenges'),
+    create: (data: Pick<Challenge, 'name' | 'description' | 'startDate' | 'durationDays' | 'targetDays'>) =>
+        api.post('/challenges', data),
+    setCheckin: (id: string, date: string, done: boolean) =>
+        done ? api.put(`/challenges/${id}/checkins/${date}`) : api.delete(`/challenges/${id}/checkins/${date}`),
+    abandon: (id: string, date: string) => api.post(`/challenges/${id}/abandon/${date}`),
+    remove: (id: string) => api.delete(`/challenges/${id}`),
 };

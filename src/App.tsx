@@ -7,6 +7,8 @@ import { Whiteboard } from './pages/Whiteboard';
 import { DailyJournal } from './pages/DailyJournal';
 import { getToken } from './api/session';
 import { AppShell } from './components/AppShell';
+import { Today } from './pages/Today';
+import { Challenges } from './pages/Challenges';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   if (!getToken()) {
@@ -23,15 +25,17 @@ function App() {
     <GoogleOAuthProvider clientId={googleClientId}>
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Navigate to="/monthly" replace />} />
+          <Route path="/" element={<Navigate to="/today" replace />} />
           <Route path="/auth" element={<Auth />} />
           
           <Route 
             path="/dashboard" 
-            element={<Navigate to="/monthly" replace />}
+            element={<Navigate to="/today" replace />}
           />
           
           <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
+            <Route path="/today" element={<Today />} />
+            <Route path="/challenges" element={<Challenges />} />
             <Route path="/monthly" element={<MonthlyTracker />} />
             <Route path="/daily" element={<DailyJournal />} />
             <Route path="/goals" element={<GoalsTracker />} />

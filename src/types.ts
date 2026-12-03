@@ -24,3 +24,22 @@ export interface ScorecardLog {
     metricValue: number | null;
     contextNotes: string | null;
 }
+
+
+export interface Task {
+    id: string;
+    date: string;
+    title: string;
+    isDone: boolean;
+}
+
+export interface Challenge {
+    id: string;
+    name: string;
+    description: string;
+    startDate: string;
+    durationDays: number;
+    targetDays: number;
+    abandonedOn: string | null;
+    completedDates: string[];
+}

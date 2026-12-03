@@ -1,12 +1,14 @@
-import { Activity, BookOpen, CalendarCheck, LogOut, Moon, StickyNote, Sun, Target } from 'lucide-react';
+import { Activity, BookOpen, CalendarCheck, LogOut, Moon, StickyNote, Sun, SunMedium, Target, Trophy } from 'lucide-react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { endSession } from '../api/session';
 import { useTheme } from '../theme';
 
 const NAV_ITEMS = [
+  { path: '/today', label: 'Today', icon: SunMedium },
   { path: '/monthly', label: 'Habits', icon: CalendarCheck },
   { path: '/daily', label: 'Journal', icon: BookOpen },
-  { path: '/goals', label: 'Goals', icon: Target },
+  { path: '/goals', label: 'Weekly', icon: Target },
+  { path: '/challenges', label: 'Challenges', icon: Trophy },
   { path: '/whiteboard', label: 'Board', icon: StickyNote },
 ];
 
@@ -74,7 +76,7 @@ export const AppShell = () => {
             key={path}
             to={path}
             className={({ isActive }) =>
-              `flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-medium ${isActive ? 'text-accent' : 'text-muted'}`
+              `flex min-w-0 flex-1 flex-col items-center gap-1 py-2 text-[10px] font-medium ${isActive ? 'text-accent' : 'text-muted'}`
             }
           >
             <Icon className="h-5 w-5" />
