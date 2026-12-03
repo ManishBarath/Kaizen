@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { challengeApi, goalApi, scorecardApi, taskApi } from '../api/client';
 import { WeekStrip } from '../components/WeekStrip';
 import { loadTrackedHabits, type TrackedHabit } from '../habits';
+import { habitProgress } from '../progress';
 import { CheckButton } from '../components/CheckButton';
 import { JournalEditor } from '../components/JournalEditor';
 import { MonthCalendar, monthGrid } from '../components/MonthCalendar';
@@ -109,10 +110,12 @@ export const Today = () => {
   const habitRow = (h: TrackedHabit) => {
     const count = week.filter((d) => h.done.has(d)).length;
     const target = weeklyTarget(h);
+    const streak = habitProgress(h, today);
     return (
       <div key={h.id} className="flex items-center gap-3 pt-3">
         <CheckButton checked={h.done.has(date)} disabled={isFuture} label={h.name} onClick={() => toggleHabit(h)} />
         <span className={`min-w-0 flex-1 truncate ${h.done.has(date) ? 'text-muted line-through' : ''}`}>{h.name}</span>
+        {streak.current >= 2 && <span className="text-sm text-accent" title={`Streak: ${streak.current} ${streak.unit}`}>🔥 {streak.current}</span>}
         {h.reminderMinutes != null && <span className="text-sm text-muted">{toTime(h.reminderMinutes)}</span>}
         {h.frequency === 'Weekly' && <span className={`text-sm ${target && count >= target ? 'font-semibold text-accent' : 'text-muted'}`}>{count}{target ? `/${target}` : ''} wk</span>}
       </div>

@@ -1,4 +1,4 @@
-import { Activity, BarChart3, BookOpen, CalendarCheck, CalendarRange, Ellipsis, KeyRound, LogOut, Moon, StickyNote, Sun, SunMedium, Target, TrendingUp, Trophy } from 'lucide-react';
+import { Activity, BarChart3, BookOpen, CalendarCheck, CalendarRange, Ellipsis, Flame, KeyRound, LogOut, Moon, StickyNote, Sun, SunMedium, Target, TrendingUp, Trophy } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { endSession } from '../api/session';
@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { path: '/monthly', label: 'Habits', icon: CalendarCheck },
   { path: '/daily', label: 'Journal', icon: BookOpen },
   { path: '/weekly', label: 'Weekly', icon: CalendarRange },
+  { path: '/progress', label: 'Progress', icon: Flame },
   { path: '/goals', label: 'Goals', icon: Target },
   { path: '/review', label: 'Review', icon: BarChart3 },
   { path: '/challenges', label: 'Challenges', icon: Trophy },
