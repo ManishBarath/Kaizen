@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { challengeApi, goalApi, scorecardApi, taskApi } from '../api/client';
-import { ReminderButton } from '../components/ReminderButton';
+import { WeekStrip } from '../components/WeekStrip';
 import { loadTrackedHabits, type TrackedHabit } from '../habits';
 import { CheckButton } from '../components/CheckButton';
 import { JournalEditor } from '../components/JournalEditor';
@@ -20,6 +20,7 @@ export const Today = () => {
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [error, setError] = useState('');
+  const [showMonth, setShowMonth] = useState(false);
 
   const fail = useCallback((message: string) => (err: unknown) => {
     console.error(message, err);
@@ -96,24 +97,49 @@ export const Today = () => {
     .map((c) => ({ c, p: challengeProgress(c, today) }))
     .filter(({ c, p }) => !c.abandonedOn && date >= c.startDate && date <= p.end);
 
+  // Habits that belong to this day: every daily one, and weekly ones planned for it or already done.
+  const byTime = (a: Habit, b: Habit) => (a.reminderMinutes ?? 1440) - (b.reminderMinutes ?? 1440);
+  const dueHabits = [...daily, ...weekly.filter((h) => isPlanned(h) || h.done.has(date))].sort(byTime);
+  const otherHabits = weekly.filter((h) => !dueHabits.includes(h));
+  const dayTasks = tasks.filter((t) => t.date === date);
+  const total = dayTasks.length + dueHabits.length + running.length;
+  const completed = dayTasks.filter((t) => t.isDone).length + dueHabits.filter((h) => h.done.has(date)).length
+    + running.filter(({ p }) => p.doneSet.has(date)).length;
+
+  const habitRow = (h: TrackedHabit) => {
+    const count = week.filter((d) => h.done.has(d)).length;
+    const target = weeklyTarget(h);
+    return (
+      <div key={h.id} className="flex items-center gap-3 pt-3">
+        <CheckButton checked={h.done.has(date)} disabled={isFuture} label={h.name} onClick={() => toggleHabit(h)} />
+        <span className={`min-w-0 flex-1 truncate ${h.done.has(date) ? 'text-muted line-through' : ''}`}>{h.name}</span>
+        {h.reminderMinutes != null && <span className="text-sm text-muted">{toTime(h.reminderMinutes)}</span>}
+        {h.frequency === 'Weekly' && <span className={`text-sm ${target && count >= target ? 'font-semibold text-accent' : 'text-muted'}`}>{count}{target ? `/${target}` : ''} wk</span>}
+      </div>
+    );
+  };
+
   return (
     <div className="page">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="eyebrow">{date === today ? 'Today' : 'Selected day'}</p>
-          <h1 className="page-title mt-1">{fromKey(date).toLocaleDateString('default', { weekday: 'long', month: 'long', day: 'numeric' })}</h1>
-        </div>
-        <ReminderButton />
+      <div>
+        <p className="eyebrow">{date === today ? 'Today' : 'Selected day'}</p>
+        <h1 className="page-title mt-1">{fromKey(date).toLocaleDateString('default', { weekday: 'long', month: 'long', day: 'numeric' })}</h1>
+        {total > 0 && (
+          <div className="mt-3">
+            <p className="text-sm text-muted">{completed === total ? 'Everything done.' : `${completed} of ${total} done`}</p>
+            <div className="mt-1 h-2 overflow-hidden rounded-full bg-subtle" role="progressbar" aria-valuenow={completed} aria-valuemin={0} aria-valuemax={total}>
+              <div className="h-full bg-accent transition-all" style={{ width: `${(completed / total) * 100}%` }} />
+            </div>
+          </div>
+        )}
       </div>
       {error && <p role="alert" className="rounded-xl border border-danger px-3 py-2 text-sm text-danger">{error}</p>}
 
-      <div className="grid items-start gap-4 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-5">
-          <MonthCalendar selected={date} today={today} openTasks={openTasks} onSelect={setDate} onMonthChange={setMonth} />
-          <JournalEditor key={date} dateKey={date} />
-        </div>
+      <WeekStrip selected={date} today={today} openTasks={openTasks} expanded={showMonth} onToggle={() => { setShowMonth(!showMonth); setMonth(date.slice(0, 7)); }} onSelect={(d) => { setDate(d); setMonth(d.slice(0, 7)); }} />
+      {showMonth && <MonthCalendar selected={date} today={today} openTasks={openTasks} onSelect={(d) => { setDate(d); setShowMonth(false); }} onMonthChange={setMonth} />}
 
-        <div className="order-first space-y-4 lg:order-none lg:col-span-7">
+      <div className="grid items-start gap-4 lg:grid-cols-12">
+        <div className="space-y-4 lg:col-span-7">
           <TaskList
             date={date}
             today={today}
@@ -134,70 +160,52 @@ export const Today = () => {
 
           <section className="card">
             <div className="flex items-center justify-between">
-              <h2 className="font-semibold">Daily habits</h2>
+              <h2 className="font-semibold">Habits</h2>
               <Link to="/monthly" className="text-sm text-accent">Manage</Link>
             </div>
-            {daily.map((h) => (
-              <div key={h.id} className="flex items-center gap-3 pt-3">
-                <CheckButton checked={h.done.has(date)} disabled={isFuture} label={h.name} onClick={() => toggleHabit(h)} />
-                <span className="min-w-0 flex-1 truncate">{h.name}</span>
-                {h.reminderMinutes != null && <span className="text-sm text-muted">{toTime(h.reminderMinutes)}</span>}
-              </div>
-            ))}
-            {daily.length === 0 && <p className="pt-3 text-sm text-muted">No daily habits yet.</p>}
+            {dueHabits.map(habitRow)}
+            {dueHabits.length === 0 && <p className="pt-3 text-sm text-muted">No habits for this day.</p>}
+            {otherHabits.length > 0 && (
+              <details className="pt-3">
+                <summary className="cursor-pointer text-sm text-muted">Not planned for this day ({otherHabits.length})</summary>
+                {otherHabits.map(habitRow)}
+              </details>
+            )}
           </section>
 
-          <section className="card">
-            <div className="flex items-center justify-between">
-              <h2 className="font-semibold">Weekly plan</h2>
-              <Link to="/weekly" className="text-sm text-accent">Manage</Link>
-            </div>
-            {weekly.map((h) => {
-              const count = week.filter((d) => h.done.has(d)).length;
-              const target = weeklyTarget(h);
-              return (
-                <div key={h.id} className="flex items-center gap-3 pt-3">
-                  <CheckButton checked={h.done.has(date)} disabled={isFuture} label={h.name} onClick={() => toggleHabit(h)} />
-                  <span className="min-w-0 flex-1 truncate">{h.name}</span>
-                  {h.reminderMinutes != null && <span className="text-sm text-muted">{toTime(h.reminderMinutes)}</span>}
-                  {isPlanned(h) && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">planned</span>}
-                  <span className={`text-sm ${target && count >= target ? 'font-semibold text-accent' : 'text-muted'}`}>{count}{target ? ` / ${target}` : ''} this week</span>
+          {running.length > 0 && (
+            <section className="card">
+              <div className="flex items-center justify-between">
+                <h2 className="font-semibold">Challenges</h2>
+                <Link to="/challenges" className="text-sm text-accent">View all</Link>
+              </div>
+              {running.map(({ c, p }) => (
+                <div key={c.id} className="flex items-center gap-3 pt-3">
+                  <CheckButton checked={p.doneSet.has(date)} disabled={isFuture} label={c.name} onClick={() => run(() => challengeApi.setCheckin(c.id, date, !p.doneSet.has(date)), loadChallenges, 'Could not save the check-in.')} />
+                  <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                  <span className="text-sm text-muted">{p.done} / {c.targetDays} days</span>
                 </div>
-              );
-            })}
-            {weekly.length === 0 && <p className="pt-3 text-sm text-muted">Plan one such as "Running" on Mon, Wed and Fri.</p>}
-          </section>
+              ))}
+            </section>
+          )}
+        </div>
 
-          <section className="card">
-            <div className="flex items-center justify-between">
-              <h2 className="font-semibold">Goals for {fromKey(date).getFullYear()}</h2>
-              <Link to="/goals" className="text-sm text-accent">Manage</Link>
-            </div>
-            {activeGoals.map((goal) => (
-              <div key={goal.id} className="pt-3">
-                <p className="break-words font-medium">{goal.title}</p>
-                <p className="text-sm text-muted">
-                  {habits.filter((h) => h.goalId === goal.id).map((h) => `${h.name} ${week.filter((d) => h.done.has(d)).length}${h.frequency === 'Daily' ? '/7' : weeklyTarget(h) ? `/${weeklyTarget(h)}` : ''}`).join(' · ') || 'No habits linked yet'}
-                </p>
-              </div>
-            ))}
-            {activeGoals.length === 0 && <p className="pt-3 text-sm text-muted">No active goals for this year.</p>}
-          </section>
-
-          <section className="card">
-            <div className="flex items-center justify-between">
-              <h2 className="font-semibold">Active challenges</h2>
-              <Link to="/challenges" className="text-sm text-accent">View all</Link>
-            </div>
-            {running.map(({ c, p }) => (
-              <div key={c.id} className="flex items-center gap-3 pt-3">
-                <CheckButton checked={p.doneSet.has(date)} disabled={isFuture} label={c.name} onClick={() => run(() => challengeApi.setCheckin(c.id, date, !p.doneSet.has(date)), loadChallenges, 'Could not save the check-in.')} />
-                <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                <span className="text-sm text-muted">{p.done} / {c.targetDays} days</span>
-              </div>
-            ))}
-            {running.length === 0 && <p className="pt-3 text-sm text-muted">No challenge running on this day.</p>}
-          </section>
+        <div className="space-y-4 lg:col-span-5">
+          <JournalEditor key={date} dateKey={date} />
+          {activeGoals.length > 0 && (
+            <details className="card">
+              <summary className="cursor-pointer font-semibold">Goals for {fromKey(date).getFullYear()} ({activeGoals.length})</summary>
+              {activeGoals.map((goal) => (
+                <div key={goal.id} className="pt-3">
+                  <p className="break-words font-medium">{goal.title}</p>
+                  <p className="text-sm text-muted">
+                    {habits.filter((h) => h.goalId === goal.id).map((h) => `${h.name} ${week.filter((d) => h.done.has(d)).length}${h.frequency === 'Daily' ? '/7' : weeklyTarget(h) ? `/${weeklyTarget(h)}` : ''}`).join(' · ') || 'No habits linked yet'}
+                  </p>
+                </div>
+              ))}
+              <Link to="/goals" className="mt-3 block text-sm text-accent">Manage</Link>
+            </details>
+          )}
         </div>
       </div>
     </div>

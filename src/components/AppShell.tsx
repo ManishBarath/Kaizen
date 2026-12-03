@@ -1,8 +1,11 @@
-import { Activity, BarChart3, BookOpen, CalendarCheck, CalendarRange, Ellipsis, LogOut, Moon, StickyNote, Sun, SunMedium, Target, TrendingUp, Trophy } from 'lucide-react';
-import { useState } from 'react';
+import { Activity, BarChart3, BookOpen, CalendarCheck, CalendarRange, Ellipsis, KeyRound, LogOut, Moon, StickyNote, Sun, SunMedium, Target, TrendingUp, Trophy } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { endSession } from '../api/session';
 import { useTheme } from '../theme';
+import { forgetOfflineData, pendingCount } from '../offline/offline';
+import { prepareOffline } from '../offline/warm';
+import { OfflineStatus } from './OfflineStatus';
 
 const NAV_ITEMS = [
   { path: '/today', label: 'Today', icon: SunMedium },
@@ -29,7 +32,14 @@ export const AppShell = () => {
   const moreItems = NAV_ITEMS.slice(PHONE_TABS);
   const inMore = moreItems.some((item) => item.path === pathname);
 
+  useEffect(() => {
+    void prepareOffline();
+  }, []);
+
   const logout = () => {
+    const waiting = pendingCount();
+    if (waiting && !window.confirm(`${waiting} change(s) have not reached the server yet. Log out and lose them?`)) return;
+    forgetOfflineData();
     endSession();
     navigate('/auth');
   };
@@ -46,6 +56,9 @@ export const AppShell = () => {
       <button className="icon-btn" onClick={toggle} aria-label={isDark ? 'Use light theme' : 'Use dark theme'}>
         {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
       </button>
+      <NavLink to="/account" className="icon-btn" aria-label="Account">
+        <KeyRound className="h-5 w-5" />
+      </NavLink>
       <button className="icon-btn" onClick={logout} aria-label="Log out">
         <LogOut className="h-5 w-5" />
       </button>
@@ -79,6 +92,7 @@ export const AppShell = () => {
       </header>
 
       <main className="min-w-0 flex-1 pb-20 md:pb-0">
+        <OfflineStatus />
         <Outlet />
       </main>
 

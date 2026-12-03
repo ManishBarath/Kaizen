@@ -1,12 +1,14 @@
 import axios from 'axios';
 import { endSession, getToken } from './session';
+import { flush, offlineAdapter, reconnected, setSender } from '../offline/offline';
 import type { Challenge, Goal, QuotexData, QuotexEntry, Task } from '../types';
 
 const api = axios.create({
     baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5181/api', // .NET API URL
     headers: {
         'Content-Type': 'application/json'
-    }
+    },
+    adapter: offlineAdapter
 });
 
 api.interceptors.request.use((config) => {
@@ -24,7 +26,27 @@ api.interceptors.response.use(undefined, (error) => {
     return Promise.reject(error);
 });
 
+// Waiting changes go straight to the server, not back through the offline queue.
+const direct = axios.create({ baseURL: api.defaults.baseURL, headers: { 'Content-Type': 'application/json' }, timeout: 90_000 });
+setSender((change) => direct.request({
+    method: change.method,
+    url: change.path,
+    data: change.body ?? undefined,
+    headers: { Authorization: `Bearer ${getToken()}` },
+}));
+window.addEventListener('online', reconnected);
+window.addEventListener('focus', reconnected);
+// The browser's online event is not always reliable, so waiting changes are also retried regularly.
+window.setInterval(() => void flush(), 10_000);
+
+export const accountApi = {
+    changePassword: (currentPassword: string, newPassword: string) =>
+        api.post<{ token: string }>('/account/password', { currentPassword, newPassword }),
+};
+
 export const authApi = {
+    forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
+    resetPassword: (token: string, password: string) => api.post('/auth/reset-password', { token, password }),
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     login: (data: any) => api.post('/auth/login', data),
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

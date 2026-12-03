@@ -12,6 +12,8 @@ import { AppShell } from './components/AppShell';
 import { Today } from './pages/Today';
 import { Challenges } from './pages/Challenges';
 import { Quotex } from './pages/Quotex';
+import { Account } from './pages/Account';
+import { ResetPassword } from './pages/ResetPassword';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   if (!getToken()) {
@@ -30,6 +32,7 @@ function App() {
         <Routes>
           <Route path="/" element={<Navigate to="/today" replace />} />
           <Route path="/auth" element={<Auth />} />
+          <Route path="/reset" element={<ResetPassword />} />
           
           <Route 
             path="/dashboard" 
@@ -46,6 +49,7 @@ function App() {
             <Route path="/review" element={<Review />} />
             <Route path="/whiteboard" element={<Whiteboard />} />
             <Route path="/quotex" element={<Quotex />} />
+            <Route path="/account" element={<Account />} />
           </Route>
         </Routes>
       </BrowserRouter>

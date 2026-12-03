@@ -28,6 +28,8 @@ export const Whiteboard = () => {
   const [isPanning, setIsPanning] = useState(false);
   const [draggedNote, setDraggedNote] = useState<string | null>(null);
 
+  const saved = useRef(''); // what the server already has
+
   // Pointer positions are tracked by hand: movementX is unreliable for touch input.
   const lastPointer = useRef({ x: 0, y: 0 });
 
@@ -35,6 +37,7 @@ export const Whiteboard = () => {
     whiteboardApi.getNotes()
       .then(res => {
         setNotes(res.data || []);
+        saved.current = JSON.stringify(res.data || []);
         setIsLoaded(true);
       })
       .catch(err => {
@@ -45,8 +48,9 @@ export const Whiteboard = () => {
   }, []);
 
   useEffect(() => {
-    if (!isLoaded) return;
+    if (!isLoaded || JSON.stringify(notes) === saved.current) return;
     const timer = setTimeout(() => {
+      saved.current = JSON.stringify(notes);
       whiteboardApi.syncNotes({ notes }).catch(err => {
         console.error('Failed to sync whiteboard', err);
       });
