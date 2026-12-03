@@ -90,6 +90,7 @@ export const challengeApi = {
 export const quotexApi = {
     get: () => api.get<QuotexData>('/quotex'),
     saveAccount: (invested: number, startingBalance: number) => api.put('/quotex/account', { invested, startingBalance }),
+    setGoal: (percent: number) => api.put('/quotex/goal', { percent }),
     addEntry: (data: Omit<QuotexEntry, 'id'>) => api.post('/quotex/entries', data),
     removeEntry: (id: string) => api.delete(`/quotex/entries/${id}`),
 };

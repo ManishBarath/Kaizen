@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { Trash2 } from 'lucide-react';
 import { quotexApi } from '../api/client';
-import { DAILY_GOAL, quotexSummary } from '../quotex';
+import { quotexSummary } from '../quotex';
 import type { QuotexData } from '../types';
 import { fromKey, toKey } from '../utils';
 
@@ -19,6 +19,7 @@ export const Quotex = () => {
   const [amount, setAmount] = useState('');
   const [deposit, setDeposit] = useState('');
   const [editing, setEditing] = useState(false);
+  const [goal, setGoal] = useState<string | null>(null); // null until the user starts typing
   const [invested, setInvested] = useState('');
   const [startingBalance, setStartingBalance] = useState('');
 
@@ -66,6 +67,11 @@ export const Quotex = () => {
     if (await run(() => quotexApi.addEntry({ date: today, type: 'deposit', amount: Number(deposit) }))) setDeposit('');
   };
 
+  const saveGoal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (goal !== null && (await run(() => quotexApi.setGoal(Number(goal))))) setGoal(null);
+  };
+
   const header = (
     <div>
       <p className="eyebrow">Quotex</p>
@@ -96,7 +102,7 @@ export const Quotex = () => {
     ['Current balance', money(s.balance)],
     ['Total invested', money(s.invested)],
     ['Yet to reach invested', money(s.toRecover)],
-    [`Winning days needed at ${DAILY_GOAL * 100}%`, s.daysNeeded === null ? '–' : String(s.daysNeeded)],
+    [`Winning days needed at ${s.goalPercent}%`, s.daysNeeded === null ? '–' : String(s.daysNeeded)],
   ];
   const progress = s.today.target > 0 ? Math.min(100, Math.max(0, (s.today.result / s.today.target) * 100)) : 0;
 
@@ -115,7 +121,13 @@ export const Quotex = () => {
       </div>
 
       <section className="card">
-        <h2 className="font-semibold">Today's goal: {DAILY_GOAL * 100}% = {money(s.today.target)}</h2>
+        <h2 className="font-semibold">Today's goal: {s.goalPercent}% = {money(s.today.target)}</h2>
+        <form onSubmit={saveGoal} className="mt-3 flex flex-wrap items-end gap-2">
+          <label className="text-sm font-medium">Daily goal (%)
+            <input type="number" min={0.1} max={100} step={0.01} required value={goal ?? s.goalPercent} onChange={(e) => setGoal(e.target.value)} className="field mt-1 block w-28" />
+          </label>
+          <button type="submit" disabled={saving || goal === null || Number(goal) === s.goalPercent} className="btn">Update goal</button>
+        </form>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-subtle">
           <div className="h-full bg-accent" style={{ width: `${progress}%` }} />
         </div>

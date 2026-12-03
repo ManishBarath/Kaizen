@@ -43,7 +43,7 @@ export interface QuotexEntry {
 }
 
 export interface QuotexData {
-    account: { invested: number; startingBalance: number } | null;
+    account: { invested: number; startingBalance: number; dailyGoalPercent: number } | null;
     entries: QuotexEntry[];
 }
 
