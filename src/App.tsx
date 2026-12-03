@@ -4,6 +4,7 @@ import { Auth } from './pages/Auth';
 import { MonthlyTracker } from './pages/MonthlyTracker';
 import { WeeklyPlanner } from './pages/WeeklyPlanner';
 import { Goals } from './pages/Goals';
+import { Review } from './pages/Review';
 import { Whiteboard } from './pages/Whiteboard';
 import { DailyJournal } from './pages/DailyJournal';
 import { getToken } from './api/session';
@@ -41,6 +42,7 @@ function App() {
             <Route path="/daily" element={<DailyJournal />} />
             <Route path="/weekly" element={<WeeklyPlanner />} />
             <Route path="/goals" element={<Goals />} />
+            <Route path="/review" element={<Review />} />
             <Route path="/whiteboard" element={<Whiteboard />} />
           </Route>
         </Routes>

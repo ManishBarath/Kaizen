@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
-import { goalApi } from '../api/client';
+import { goalApi, habitApi, habitGoalApi } from '../api/client';
 import { CheckButton } from '../components/CheckButton';
-import type { Goal } from '../types';
+import { GoalHabits } from '../components/GoalHabits';
+import type { Goal, Habit } from '../types';
 
 const TERMS = [
   { id: 'ShortTerm', title: 'Short term' },
@@ -17,13 +18,16 @@ const goalYear = (goal: Goal) => (goal.targetDate ? new Date(goal.targetDate).ge
 export const Goals = () => {
   const [year, setYear] = useState(new Date().getFullYear());
   const [goals, setGoals] = useState<Goal[]>([]);
+  const [habits, setHabits] = useState<Habit[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<Goal | null>(null);
 
   const load = useCallback(async () => {
-    setGoals((await goalApi.getUserGoals()).data);
+    const [goalList, habitList] = await Promise.all([goalApi.getUserGoals(), habitApi.getUserHabits()]);
+    setGoals(goalList.data);
+    setHabits(habitList.data);
   }, []);
 
   useEffect(() => {
@@ -111,6 +115,7 @@ export const Goals = () => {
                     </div>
                   </form>
                 ) : (
+                  <>
                   <div className="flex items-start gap-3">
                     <CheckButton checked={goal.status === 'Completed'} disabled={busy} label={`Achieved: ${goal.title}`} onClick={() => run(() => goalApi.updateGoal({ ...goal, status: goal.status === 'Completed' ? 'Active' : 'Completed' }))} />
                     <div className="min-w-0 flex-1">
@@ -120,6 +125,8 @@ export const Goals = () => {
                     <button className="icon-btn p-1" onClick={() => setEditing(goal)} aria-label={`Edit ${goal.title}`}><Pencil className="h-4 w-4" /></button>
                     <button className="icon-btn p-1 hover:text-danger" disabled={busy} onClick={() => { if (window.confirm(`Delete "${goal.title}"?`)) void run(() => goalApi.deleteGoal(goal.id)); }} aria-label={`Delete ${goal.title}`}><Trash2 className="h-4 w-4" /></button>
                   </div>
+                  <GoalHabits goal={goal} habits={habits} busy={busy} onLink={(habitId, goalId) => run(() => habitGoalApi.set(habitId, goalId))} />
+                  </>
                 )}
               </div>
             ))}

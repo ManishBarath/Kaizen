@@ -1,5 +1,6 @@
 export interface Habit {
     id: string;
+    goalId?: string | null;
     name: string;
     description: string;
     type: string;
@@ -31,6 +32,7 @@ export interface Task {
     date: string;
     title: string;
     isDone: boolean;
+    repeat: string;
 }
 
 export interface Challenge {

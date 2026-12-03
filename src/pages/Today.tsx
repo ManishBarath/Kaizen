@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { challengeApi, habitApi, scorecardApi, taskApi } from '../api/client';
+import { challengeApi, goalApi, scorecardApi, taskApi } from '../api/client';
+import { ReminderButton } from '../components/ReminderButton';
+import { loadTrackedHabits, type TrackedHabit } from '../habits';
 import { CheckButton } from '../components/CheckButton';
 import { JournalEditor } from '../components/JournalEditor';
 import { MonthCalendar, monthGrid } from '../components/MonthCalendar';
 import { TaskList } from '../components/TaskList';
-import type { Challenge, Habit, ScorecardLog, Task } from '../types';
+import type { Challenge, Goal, Habit, Task } from '../types';
 import { addDays, challengeProgress, fromKey, plannedDays, toKey, weekdayIndex, weekStart, weeklyTarget } from '../utils';
-
-type TrackedHabit = Habit & { done: Set<string> };
 
 export const Today = () => {
   const today = toKey(new Date());
@@ -18,6 +18,7 @@ export const Today = () => {
   const [overdue, setOverdue] = useState<Task[]>([]);
   const [habits, setHabits] = useState<TrackedHabit[]>([]);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);
   const [error, setError] = useState('');
 
   const fail = useCallback((message: string) => (err: unknown) => {
@@ -38,12 +39,11 @@ export const Today = () => {
   }, [month, date, today]);
 
   const loadHabits = useCallback(async () => {
-    const { data } = await habitApi.getUserHabits();
-    const logs = await Promise.all(data.map((h: Habit) => scorecardApi.getHabitScorecard(h.id)));
-    setHabits(data.map((h: Habit, i: number) => ({
-      ...h,
-      done: new Set(logs[i].data.filter((l: ScorecardLog) => l.completionStatus === 'Completed').map((l: ScorecardLog) => toKey(new Date(l.logDate)))),
-    })));
+    setHabits(await loadTrackedHabits());
+  }, []);
+
+  const loadGoals = useCallback(async () => {
+    setGoals((await goalApi.getUserGoals()).data);
   }, []);
 
   const loadChallenges = useCallback(async () => {
@@ -57,7 +57,8 @@ export const Today = () => {
   useEffect(() => {
     loadHabits().catch(fail('Could not load habits.'));
     loadChallenges().catch(fail('Could not load challenges.'));
-  }, [loadHabits, loadChallenges, fail]);
+    loadGoals().catch(fail('Could not load goals.'));
+  }, [loadHabits, loadChallenges, loadGoals, fail]);
 
   const run = async (action: () => Promise<unknown>, reload: () => Promise<void>, message: string) => {
     setError('');
@@ -90,15 +91,19 @@ export const Today = () => {
   const daily = habits.filter((h) => h.frequency === 'Daily');
   const isPlanned = (h: Habit) => plannedDays(h).includes(weekdayIndex(date));
   const weekly = habits.filter((h) => h.frequency === 'Weekly').sort((a, b) => Number(isPlanned(b)) - Number(isPlanned(a)));
+  const activeGoals = goals.filter((g) => g.status === 'Active' && (!g.targetDate || new Date(g.targetDate).getUTCFullYear() === fromKey(date).getFullYear()));
   const running = challenges
     .map((c) => ({ c, p: challengeProgress(c, today) }))
     .filter(({ c, p }) => !c.abandonedOn && date >= c.startDate && date <= p.end);
 
   return (
     <div className="page">
-      <div>
-        <p className="eyebrow">{date === today ? 'Today' : 'Selected day'}</p>
-        <h1 className="page-title mt-1">{fromKey(date).toLocaleDateString('default', { weekday: 'long', month: 'long', day: 'numeric' })}</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="eyebrow">{date === today ? 'Today' : 'Selected day'}</p>
+          <h1 className="page-title mt-1">{fromKey(date).toLocaleDateString('default', { weekday: 'long', month: 'long', day: 'numeric' })}</h1>
+        </div>
+        <ReminderButton />
       </div>
       {error && <p role="alert" className="rounded-xl border border-danger px-3 py-2 text-sm text-danger">{error}</p>}
 
@@ -114,8 +119,16 @@ export const Today = () => {
             today={today}
             tasks={tasks.filter((t) => t.date === date)}
             overdue={overdue}
-            onAdd={(title) => run(() => taskApi.create({ date, title, isDone: false }), loadTasks, 'Could not add the task.')}
-            onChange={(task) => run(() => taskApi.update(task), loadTasks, 'Could not update the task.')}
+            onAdd={(title, repeat) => run(() => taskApi.create({ date, title, repeat, isDone: false }), loadTasks, 'Could not add the task.')}
+            onChange={(task) => run(() => taskApi.update(task, today), loadTasks, 'Could not update the task.')}
+            onMoveAll={() => run(async () => {
+              try {
+                for (const task of overdue) await taskApi.update({ ...task, date: today }, today);
+              } catch (err) {
+                await loadTasks(); // show whatever did move
+                throw err;
+              }
+            }, loadTasks, 'Could not move every task.')}
             onRemove={(task) => run(() => taskApi.remove(task.id), loadTasks, 'Could not delete the task.')}
           />
 
@@ -151,6 +164,22 @@ export const Today = () => {
               );
             })}
             {weekly.length === 0 && <p className="pt-3 text-sm text-muted">Plan one such as "Running" on Mon, Wed and Fri.</p>}
+          </section>
+
+          <section className="card">
+            <div className="flex items-center justify-between">
+              <h2 className="font-semibold">Goals for {fromKey(date).getFullYear()}</h2>
+              <Link to="/goals" className="text-sm text-accent">Manage</Link>
+            </div>
+            {activeGoals.map((goal) => (
+              <div key={goal.id} className="pt-3">
+                <p className="break-words font-medium">{goal.title}</p>
+                <p className="text-sm text-muted">
+                  {habits.filter((h) => h.goalId === goal.id).map((h) => `${h.name} ${week.filter((d) => h.done.has(d)).length}${h.frequency === 'Daily' ? '/7' : weeklyTarget(h) ? `/${weeklyTarget(h)}` : ''}`).join(' · ') || 'No habits linked yet'}
+                </p>
+              </div>
+            ))}
+            {activeGoals.length === 0 && <p className="pt-3 text-sm text-muted">No active goals for this year.</p>}
           </section>
 
           <section className="card">

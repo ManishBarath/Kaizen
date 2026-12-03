@@ -40,6 +40,10 @@ export const habitApi = {
     deleteHabit: (habitId: string) => api.delete(`/habits/${habitId}`),
 };
 
+export const habitGoalApi = {
+    set: (habitId: string, goalId: string | null) => api.put(`/habits/${habitId}/goal`, { goalId }),
+};
+
 export const scorecardApi = {
     logScorecard: (data: { habitId: string, logDate: string, completionStatus: string }) => 
         api.post('/scorecard/log', data),
@@ -68,8 +72,8 @@ export const whiteboardApi = {
 
 export const taskApi = {
     getRange: (from: string, to: string) => api.get<Task[]>('/tasks', { params: { from, to } }),
-    create: (data: Omit<Task, 'id'>) => api.post<Task>('/tasks', data),
-    update: ({ id, ...data }: Task) => api.put(`/tasks/${id}`, data),
+    create: (data: Omit<Task, 'id'>) => api.post<Task>('/tasks', { ...data, repeat: data.repeat || null }),
+    update: ({ id, ...data }: Task, today: string) => api.put(`/tasks/${id}`, { ...data, repeat: data.repeat || null, today }),
     remove: (id: string) => api.delete(`/tasks/${id}`),
 };
 
