@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { endSession, getToken } from './session';
-import type { Challenge, Goal, Task } from '../types';
+import type { Challenge, Goal, QuotexData, QuotexEntry, Task } from '../types';
 
 const api = axios.create({
     baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5181/api', // .NET API URL
@@ -85,4 +85,11 @@ export const challengeApi = {
         done ? api.put(`/challenges/${id}/checkins/${date}`) : api.delete(`/challenges/${id}/checkins/${date}`),
     abandon: (id: string, date: string) => api.post(`/challenges/${id}/abandon/${date}`),
     remove: (id: string) => api.delete(`/challenges/${id}`),
+};
+
+export const quotexApi = {
+    get: () => api.get<QuotexData>('/quotex'),
+    saveAccount: (invested: number, startingBalance: number) => api.put('/quotex/account', { invested, startingBalance }),
+    addEntry: (data: Omit<QuotexEntry, 'id'>) => api.post('/quotex/entries', data),
+    removeEntry: (id: string) => api.delete(`/quotex/entries/${id}`),
 };

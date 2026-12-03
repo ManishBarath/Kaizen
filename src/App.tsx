@@ -11,6 +11,7 @@ import { getToken } from './api/session';
 import { AppShell } from './components/AppShell';
 import { Today } from './pages/Today';
 import { Challenges } from './pages/Challenges';
+import { Quotex } from './pages/Quotex';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   if (!getToken()) {
@@ -44,6 +45,7 @@ function App() {
             <Route path="/goals" element={<Goals />} />
             <Route path="/review" element={<Review />} />
             <Route path="/whiteboard" element={<Whiteboard />} />
+            <Route path="/quotex" element={<Quotex />} />
           </Route>
         </Routes>
       </BrowserRouter>
