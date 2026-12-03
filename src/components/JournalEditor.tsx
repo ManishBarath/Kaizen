@@ -73,42 +73,29 @@ export const JournalEditor = ({ dateKey }: { dateKey: string }) => {
   }, [save]);
 
   return (
-    <div className="flex h-full flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-sky-50 dark:bg-slate-950 p-6 shadow-sm">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-[0.3em] text-slate-400">Reflection</p>
-          <h3 className="mt-2 text-lg font-semibold text-slate-900 dark:text-white">Write your thoughts</h3>
-        </div>
+    <div className="card flex h-full min-h-96 flex-col">
+      <div className="flex items-center justify-between gap-3">
+        <p className="eyebrow">Reflection</p>
         <div className="flex items-center gap-3">
-          {status && (
-            <span className="rounded-full bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-              {status}
-            </span>
-          )}
-          <button
-            onClick={save}
-            disabled={!isLoaded}
-            className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-white transition hover:bg-blue-700 disabled:opacity-50"
-          >
+          <span className="text-xs text-muted" role="status">{status}</span>
+          <button onClick={save} disabled={!isLoaded} className="btn btn-primary">
             <Save className="h-4 w-4" />
             Save
           </button>
         </div>
       </div>
-
-      <div className="mt-6 flex-1 rounded-2xl border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        <textarea
-          value={text}
-          disabled={!isLoaded}
-          onChange={(e) => {
-            unsaved.current = e.target.value;
-            setText(e.target.value);
-            setStatus('Unsaved changes');
-          }}
-          placeholder="How was your day? What did you accomplish? Any thoughts or reflections?"
-          className="h-full min-h-64 w-full resize-none bg-transparent text-sm font-medium leading-relaxed text-black outline-none placeholder:text-slate-400 dark:text-slate-200 dark:placeholder:text-slate-500"
-        />
-      </div>
+      <textarea
+        value={text}
+        disabled={!isLoaded}
+        onChange={(e) => {
+          unsaved.current = e.target.value;
+          setText(e.target.value);
+          setStatus('Unsaved changes');
+        }}
+        placeholder="How was your day? What did you accomplish?"
+        aria-label="Journal entry"
+        className="mt-4 w-full flex-1 resize-none bg-transparent leading-7 outline-none placeholder:text-muted"
+      />
     </div>
   );
 };

@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Sidebar } from '../components/Sidebar';
 import { Plus, Trash2, GripHorizontal } from 'lucide-react';
 import { whiteboardApi } from '../api/client';
 
@@ -29,7 +28,8 @@ export const Whiteboard = () => {
   const [isPanning, setIsPanning] = useState(false);
   const [draggedNote, setDraggedNote] = useState<string | null>(null);
 
-  const containerRef = useRef<HTMLDivElement>(null);
+  // Pointer positions are tracked by hand: movementX is unreliable for touch input.
+  const lastPointer = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     whiteboardApi.getNotes()
@@ -75,6 +75,7 @@ export const Whiteboard = () => {
   };
 
   const handlePointerDown = (e: React.PointerEvent) => {
+    lastPointer.current = { x: e.clientX, y: e.clientY };
     // If middle click or space+click (often used for panning), or directly clicking the background
     if ((e.target as HTMLElement).id === 'whiteboard-canvas') {
       setIsPanning(true);
@@ -83,12 +84,16 @@ export const Whiteboard = () => {
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
+    if (!isPanning && !draggedNote) return;
+    const dx = e.clientX - lastPointer.current.x;
+    const dy = e.clientY - lastPointer.current.y;
+    lastPointer.current = { x: e.clientX, y: e.clientY };
     if (isPanning) {
-      setPan(prev => ({ x: prev.x + e.movementX, y: prev.y + e.movementY }));
+      setPan(prev => ({ x: prev.x + dx, y: prev.y + dy }));
     } else if (draggedNote) {
       setNotes(notes.map(n => 
         n.id === draggedNote 
-          ? { ...n, x: n.x + e.movementX, y: n.y + e.movementY } 
+          ? { ...n, x: n.x + dx, y: n.y + dy } 
           : n
       ));
     }
@@ -101,93 +106,58 @@ export const Whiteboard = () => {
 
   const handleNoteDragStart = (e: React.PointerEvent, id: string) => {
     e.stopPropagation();
+    lastPointer.current = { x: e.clientX, y: e.clientY };
     setDraggedNote(id);
     const target = e.currentTarget as HTMLElement;
     target.setPointerCapture(e.pointerId);
   };
 
   return (
-    <div className="min-h-screen bg-linear-to-br from-sky-50 via-blue-50 to-indigo-100 dark:bg-slate-950 pb-16 md:pb-0">
-      <div className="flex flex-col md:flex-row min-h-screen">
-        <Sidebar />
-        <div className="flex-1 relative">
-          <div className="absolute top-6 left-6 z-20">
-            <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-slate-800 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
-              <div>
-                <p className="text-xs uppercase tracking-[0.3em] text-slate-400">Whiteboard</p>
-                <h1 className="text-lg font-semibold">Ideas and sticky notes</h1>
-              </div>
-              <div className="h-6 w-px bg-slate-200 dark:bg-slate-700"></div>
-              <button
-                onClick={addNote}
-                disabled={!isLoaded}
-                className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-700"
-              >
-                <Plus className="h-4 w-4" />
-                New sticky
-              </button>
-            </div>
-          </div>
+    <div className="relative flex h-[calc(100dvh-8rem)] flex-col md:h-screen">
+      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-6">
+        <div>
+          <h1 className="text-lg font-semibold">Whiteboard</h1>
+          <p className="text-xs text-muted">{loadFailed ? 'Could not load your notes. Reload the page to try again.' : 'Drag the background to pan'}</p>
+        </div>
+        <button onClick={addNote} disabled={!isLoaded} className="btn btn-primary">
+          <Plus className="h-4 w-4" />New note
+        </button>
+      </div>
 
-          <div className="absolute bottom-6 left-6 z-20">
-            <div className="rounded-2xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-500 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-              {loadFailed ? 'Could not load your notes. Reload the page to try again.' : 'Tip: drag the background to pan'}
-            </div>
-          </div>
-
-          <div
-            id="whiteboard-canvas"
-            ref={containerRef}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            className="w-full h-full cursor-grab active:cursor-grabbing relative overflow-hidden"
-            style={{
-              backgroundImage: 'radial-gradient(#e2e8f0 1px, transparent 1px)',
-              backgroundSize: '24px 24px',
-              backgroundPosition: `${pan.x}px ${pan.y}px`
-            }}
-          >
+      <div
+        id="whiteboard-canvas"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        className="relative w-full flex-1 cursor-grab touch-none overflow-hidden active:cursor-grabbing"
+        style={{
+          backgroundImage: 'radial-gradient(var(--line) 1px, transparent 1px)',
+          backgroundSize: '24px 24px',
+          backgroundPosition: `${pan.x}px ${pan.y}px`
+        }}
+      >
+        <div className="pointer-events-none absolute left-0 top-0 h-full w-full" style={{ transform: `translate(${pan.x}px, ${pan.y}px)` }}>
+          {notes.map(note => (
             <div
-              className="absolute top-0 left-0 w-full h-full pointer-events-none"
-              style={{ transform: `translate(${pan.x}px, ${pan.y}px)` }}
+              key={note.id}
+              className={`pointer-events-auto absolute flex min-h-52 min-w-52 resize flex-col overflow-hidden rounded-2xl text-slate-800 shadow-md ${note.color} dark:brightness-90`}
+              style={{ transform: `translate(${note.x}px, ${note.y}px)`, zIndex: draggedNote === note.id ? 50 : 10 }}
             >
-              {notes.map(note => (
-                <div
-                  key={note.id}
-                    className={`absolute pointer-events-auto rounded-2xl shadow-[0_12px_20px_rgba(15,23,42,0.12)] border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden resize min-w-52 min-h-52 ${note.color} transition-shadow hover:shadow-[0_16px_30px_rgba(15,23,42,0.18)] focus-within:shadow-[0_16px_30px_rgba(15,23,42,0.18)]`}
-                  style={{
-                    transform: `translate(${note.x}px, ${note.y}px)`,
-                    zIndex: draggedNote === note.id ? 50 : 10
-                  }}
+              <div onPointerDown={(e) => handleNoteDragStart(e, note.id)} className="flex h-9 cursor-grab touch-none items-center justify-between border-b border-black/5 px-3 active:cursor-grabbing">
+                <GripHorizontal className="h-4 w-4 text-slate-500" />
+                <button
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => { if (!note.text || window.confirm('Delete this note?')) deleteNote(note.id); }}
+                  className="rounded-md p-1 text-slate-500 hover:bg-black/5 hover:text-red-700"
+                  aria-label="Delete note"
                 >
-                  <div
-                    onPointerDown={(e) => handleNoteDragStart(e, note.id)}
-                    className="h-9 bg-white/40 dark:bg-slate-900/40 flex items-center justify-between px-3 cursor-grab active:cursor-grabbing border-b border-slate-200 dark:border-slate-700"
-                  >
-                    <GripHorizontal className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                    <button
-                      onPointerDown={(e) => {
-                        e.stopPropagation();
-                        deleteNote(note.id);
-                      }}
-                      className="p-1 rounded-md hover:bg-red-100 dark:hover:bg-red-900/50 text-slate-500 hover:text-red-600 dark:hover:text-red-400 transition"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  <textarea
-                    value={note.text}
-                    onChange={(e) => updateNote(note.id, e.target.value)}
-                    placeholder="Capture an idea..."
-                    className="flex-1 w-full bg-transparent resize-none p-4 text-slate-800 placeholder-slate-800/50 outline-none leading-relaxed font-medium"
-                  />
-                </div>
-              ))}
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <textarea value={note.text} onChange={(e) => updateNote(note.id, e.target.value)} placeholder="Capture an idea" className="w-full flex-1 resize-none bg-transparent p-4 leading-relaxed outline-none placeholder:text-slate-500" />
             </div>
-          </div>
+          ))}
         </div>
       </div>
     </div>

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { JournalEditor } from '../components/JournalEditor';
-import { Sidebar } from '../components/Sidebar';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 export const DailyJournal = () => {
@@ -34,91 +33,47 @@ export const DailyJournal = () => {
 
   const weekDayNames = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
+  const todayDate = new Date();
+
   return (
-    <div className="min-h-screen bg-linear-to-br from-sky-50 via-blue-50 to-indigo-100 dark:bg-slate-950 pb-16 md:pb-0">
-      <div className="flex flex-col md:flex-row min-h-screen">
-        <Sidebar />
-        <main className="flex-1 px-4 py-8 sm:px-6 lg:px-10">
-          <div className="mx-auto max-w-6xl space-y-8">
-            <div className="flex flex-col gap-6 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white p-6 sm:p-8 shadow-[0_20px_50px_rgba(15,23,42,0.08)]">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <p className="text-xs uppercase tracking-[0.3em] text-slate-400">Daily Journal</p>
-                  <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Reflect with intention</h1>
-                </div>
-                <div className="flex items-center gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-2 shadow-sm">
-                  <button
-                    onClick={() => navigateDay('prev')}
-                    className="rounded-xl p-2 text-slate-700 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                  >
-                    <ChevronLeft className="h-5 w-5" />
-                  </button>
-                  <span className="min-w-45 text-center text-sm font-semibold text-slate-700 dark:text-slate-200">
-                    {selectedDate.toLocaleDateString('default', { month: 'long', day: 'numeric', year: 'numeric' })}
-                  </span>
-                  <button
-                    onClick={() => navigateDay('next')}
-                    className="rounded-xl p-2 text-slate-700 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                  >
-                    <ChevronRight className="h-5 w-5" />
-                  </button>
-                </div>
-              </div>
+    <div className="page">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="eyebrow">Journal</p>
+          <h1 className="page-title mt-1">{selectedDate.toLocaleDateString('default', { weekday: 'long', month: 'long', day: 'numeric' })}</h1>
+        </div>
+        <div className="flex items-center gap-1">
+          <button className="btn" onClick={() => navigateDay('prev')} aria-label="Previous day"><ChevronLeft className="h-4 w-4" /></button>
+          <button className="btn" onClick={() => setSelectedDate(new Date())}>Today</button>
+          <button className="btn" onClick={() => navigateDay('next')} aria-label="Next day"><ChevronRight className="h-4 w-4" /></button>
+        </div>
+      </div>
 
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <div className="lg:col-span-4">
-                  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-blue-50 dark:bg-slate-950 p-5 shadow-sm">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-200">
-                        {selectedDate.toLocaleDateString('default', { month: 'long', year: 'numeric' })}
-                      </h3>
-                      <button
-                        onClick={() => setSelectedDate(new Date())}
-                        className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-blue-700 transition hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-900 dark:text-blue-200"
-                      >
-                        Today
-                      </button>
-                    </div>
-
-                    <div className="mt-4 grid grid-cols-7 gap-2 border-b border-slate-100 pb-3 text-center text-xs font-semibold uppercase text-slate-400 dark:border-slate-800">
-                      {weekDayNames.map((day, i) => (
-                        <div key={i}>{day}</div>
-                      ))}
-                    </div>
-                    <div className="mt-4 grid grid-cols-7 gap-2">
-                      {calendarDays.map((day, i) => {
-                        if (!day) return <div key={i} className="h-10" />;
-
-                        const isSelected = day === selectedDate.getDate();
-                        const isToday = day === new Date().getDate() && currentMonth === new Date().getMonth() && currentYear === new Date().getFullYear();
-
-                        return (
-                          <button
-                            key={i}
-                            onClick={() => setSelectedDate(new Date(currentYear, currentMonth, day))}
-                            className={`h-10 rounded-xl text-sm font-semibold transition ${
-                              isSelected
-                                ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20 dark:bg-blue-600'
-                                : isToday
-                                  ? 'border border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-900 dark:text-blue-200'
-                                  : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-                            }`}
-                          >
-                            {day}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="lg:col-span-8">
-                  <JournalEditor key={formatDateKey(selectedDate)} dateKey={formatDateKey(selectedDate)} />
-                </div>
-              </div>
-            </div>
+      <div className="grid gap-4 lg:grid-cols-12">
+        <div className="order-2 card self-start lg:order-1 lg:col-span-4">
+          <h2 className="font-semibold">{selectedDate.toLocaleDateString('default', { month: 'long', year: 'numeric' })}</h2>
+          <div className="mt-4 grid grid-cols-7 gap-1 text-center">
+            {weekDayNames.map((day, i) => <div key={i} className="eyebrow pb-1">{day}</div>)}
+            {calendarDays.map((day, i) => {
+              if (!day) return <div key={i} className="h-9" />;
+              const isSelected = day === selectedDate.getDate();
+              const isToday = day === todayDate.getDate() && currentMonth === todayDate.getMonth() && currentYear === todayDate.getFullYear();
+              return (
+                <button
+                  key={i}
+                  onClick={() => setSelectedDate(new Date(currentYear, currentMonth, day))}
+                  aria-pressed={isSelected}
+                  className={`h-9 rounded-lg text-sm ${isSelected ? 'bg-accent font-semibold text-accent-ink' : isToday ? 'bg-accent-soft text-accent' : 'hover:bg-subtle'}`}
+                >
+                  {day}
+                </button>
+              );
+            })}
           </div>
-        </main>
+        </div>
+        <div className="order-1 lg:order-2 lg:col-span-8">
+          <JournalEditor key={formatDateKey(selectedDate)} dateKey={formatDateKey(selectedDate)} />
+        </div>
       </div>
     </div>
   );

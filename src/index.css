@@ -1,66 +1,83 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Calm minimal theme: neutral surfaces and a single accent. */
+:root {
+  color-scheme: light;
+  --bg: #f7f7f5;
+  --surface: #ffffff;
+  --subtle: #f0f0ed;
+  --line: #e4e4df;
+  --ink: #1f2321;
+  --muted: #686f6b;
+  --accent: #3f7a65;
+  --accent-ink: #ffffff;
+  --accent-soft: #e5efea;
+  --danger: #b4443c;
+}
+
+html.dark {
+  color-scheme: dark;
+  --bg: #121413;
+  --surface: #1a1d1c;
+  --subtle: #232725;
+  --line: #2e3330;
+  --ink: #e8ebe9;
+  --muted: #98a19c;
+  --accent: #7cbca3;
+  --accent-ink: #0f1a15;
+  --accent-soft: #213129;
+  --danger: #ec8a81;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+}
+
 @layer base {
   body {
-    background-color: var(--color-slate-50);
-    color: var(--color-slate-900);
-    transition: background-color 0.3s ease, color 0.3s ease;
+    background-color: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
   }
 
-  /* Core light overrides for white/black/blue preference */
-  :root {
-    color-scheme: light;
-    --color-slate-50: #ffffff; /* Pure white background */
-    --color-slate-100: #f4f4f5; /* Very light gray for panels */
-    --color-slate-200: #e4e4e7;
-    --color-slate-800: #27272a;
-    --color-slate-900: #000000; /* Pure black text */
+  button:not(:disabled) {
+    cursor: pointer;
   }
+}
 
-  html.dark {
-    color-scheme: dark;
-    /* Pure Black & White high contrast theme */
-    --color-slate-900: #ffffff; /* Pure white text */
-    --color-slate-800: #f4f4f5; 
-    --color-slate-700: #e4e4e7; 
-    --color-slate-600: #d4d4d8; 
-    --color-slate-500: #a1a1aa; 
-    --color-slate-400: #71717a; 
-    --color-slate-300: #52525b; 
-    --color-slate-200: #3f3f46; 
-    
-    /* Deep blacks for backgrounds */
-    --color-slate-100: #18181b; /* Dark gray for panels */
-    --color-slate-50: #09090b;  /* Almost pure black background */
-    --color-white: #18181b;     /* Remap white to dark grey */
-    --color-black: #ffffff;     /* Remap black to pure white */
-
-    /* Make the tracking colors extremely subtle dark grays so the grid looks unified and clean instead of jarringly dark */
-    --color-red-50: #121214;
-    --color-red-100: #18181b;
-    --color-amber-50: #131316;
-    --color-amber-100: #1a1a1e;
-    --color-lime-50: #131416;
-    --color-lime-100: #1a1b1e;
-    --color-emerald-50: #121415;
-    --color-emerald-100: #171a1c;
-    --color-teal-50: #121516;
-    --color-teal-100: #171b1d;
-    --color-purple-50: #151316;
-    --color-purple-100: #1c1a1e;
-    --color-pink-50: #161214;
-    --color-pink-100: #1d181b;
-    
-    /* Blues stay distinctly blue but balanced over the black background */
-    --color-blue-50: #0f172a;
-    --color-blue-100: #1e293b;
-    --color-indigo-50: #1e1b4b;
-    --color-indigo-100: #312e81;
+@layer components {
+  .page {
+    @apply mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-10 lg:py-10;
   }
-
-  html.dark body {
-    color: var(--color-slate-900);
-    background-color: var(--color-slate-50);
+  .page-title {
+    @apply text-2xl font-semibold tracking-tight sm:text-3xl;
+  }
+  .eyebrow {
+    @apply text-xs font-medium uppercase tracking-wider text-muted;
+  }
+  .card {
+    @apply rounded-2xl border border-line bg-surface p-4 sm:p-6;
+  }
+  .field {
+    @apply rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-sm font-medium transition hover:bg-subtle focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply border-accent bg-accent text-accent-ink hover:bg-accent hover:opacity-90;
+  }
+  .icon-btn {
+    @apply inline-flex items-center justify-center rounded-lg p-2 text-muted transition hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-accent;
   }
 }

@@ -6,6 +6,7 @@ import { GoalsTracker } from './pages/GoalsTracker';
 import { Whiteboard } from './pages/Whiteboard';
 import { DailyJournal } from './pages/DailyJournal';
 import { getToken } from './api/session';
+import { AppShell } from './components/AppShell';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   if (!getToken()) {
@@ -30,41 +31,12 @@ function App() {
             element={<Navigate to="/monthly" replace />}
           />
           
-          <Route 
-            path="/goals" 
-            element={
-              <ProtectedRoute>
-                <GoalsTracker />
-              </ProtectedRoute>
-            } 
-          />
-
-          <Route 
-            path="/monthly" 
-            element={
-              <ProtectedRoute>
-                <MonthlyTracker />
-              </ProtectedRoute>
-            } 
-          />
-
-          <Route 
-            path="/whiteboard" 
-            element={
-              <ProtectedRoute>
-                <Whiteboard />
-              </ProtectedRoute>
-            } 
-          />
-
-          <Route 
-            path="/daily" 
-            element={
-              <ProtectedRoute>
-                <DailyJournal />
-              </ProtectedRoute>
-            } 
-          />
+          <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
+            <Route path="/monthly" element={<MonthlyTracker />} />
+            <Route path="/daily" element={<DailyJournal />} />
+            <Route path="/goals" element={<GoalsTracker />} />
+            <Route path="/whiteboard" element={<Whiteboard />} />
+          </Route>
         </Routes>
       </BrowserRouter>
     </GoogleOAuthProvider>
