@@ -5,10 +5,10 @@ import { MonthlyTracker } from './pages/MonthlyTracker';
 import { GoalsTracker } from './pages/GoalsTracker';
 import { Whiteboard } from './pages/Whiteboard';
 import { DailyJournal } from './pages/DailyJournal';
+import { getToken } from './api/session';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  const userId = localStorage.getItem('USER_ID');
-  if (!userId) {
+  if (!getToken()) {
     return <Navigate to="/auth" replace />;
   }
   return <>{children}</>;

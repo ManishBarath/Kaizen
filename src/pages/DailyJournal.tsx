@@ -1,12 +1,10 @@
-import { useState, useEffect } from 'react';
-import { journalApi } from '../api/client';
+import { useState } from 'react';
+import { JournalEditor } from '../components/JournalEditor';
 import { Sidebar } from '../components/Sidebar';
-import { ChevronLeft, ChevronRight, Save } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 export const DailyJournal = () => {
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const [journalText, setJournalText] = useState('');
-  const [savedStatus, setSavedStatus] = useState('');
 
   // Format date to YYYY-MM-DD for storage keys
   const formatDateKey = (date: Date) => {
@@ -14,50 +12,6 @@ export const DailyJournal = () => {
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
-  };
-
-  useEffect(() => {
-    // Load journal for selected date
-    const dateStr = formatDateKey(selectedDate);
-    const userId = localStorage.getItem('USER_ID');
-    if (!userId) return;
-
-    journalApi.getEntry(userId, dateStr)
-      .then(res => {
-        setJournalText(res.data?.content || '');
-        setSavedStatus('');
-      })
-      .catch((err) => {
-        console.error('Failed to fetch journal entry', err);
-        setJournalText('');
-        setSavedStatus('');
-      });
-  }, [selectedDate]);
-
-  const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setJournalText(e.target.value);
-    setSavedStatus('Unsaved changes');
-  };
-
-  const handleSave = () => {
-    const dateStr = formatDateKey(selectedDate);
-    const userId = localStorage.getItem('USER_ID');
-    if (!userId) return;
-
-    setSavedStatus('Saving...');
-    journalApi.saveEntry({
-      userId: userId,
-      logDate: dateStr,
-      content: journalText
-    })
-    .then(() => {
-      setSavedStatus('Saved');
-      setTimeout(() => setSavedStatus(''), 2000);
-    })
-    .catch((err) => {
-      console.error('Failed to save journal', err);
-      setSavedStatus('Error saving');
-    });
   };
 
   const navigateDay = (direction: 'prev' | 'next') => {
@@ -159,35 +113,7 @@ export const DailyJournal = () => {
                 </div>
 
                 <div className="lg:col-span-8">
-                  <div className="flex h-full flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-sky-50 dark:bg-slate-950 p-6 shadow-sm">
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                      <div>
-                        <p className="text-xs uppercase tracking-[0.3em] text-slate-400">Reflection</p>
-                        <h3 className="mt-2 text-lg font-semibold text-slate-900 dark:text-white">Write your thoughts</h3>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <span className="rounded-full bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                          {savedStatus || 'Reading...'}
-                        </span>
-                        <button
-                          onClick={handleSave}
-                          className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-white transition hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700"
-                        >
-                          <Save className="h-4 w-4" />
-                          Save
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="mt-6 flex-1 rounded-2xl border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-                      <textarea
-                        value={journalText}
-                        onChange={handleTextChange}
-                        placeholder="How was your day? What did you accomplish? Any thoughts or reflections?"
-                        className="h-full w-full resize-none bg-transparent text-sm font-medium leading-relaxed text-black outline-none placeholder:text-slate-400 dark:text-slate-200 dark:placeholder:text-slate-500"
-                      />
-                    </div>
-                  </div>
+                  <JournalEditor key={formatDateKey(selectedDate)} dateKey={formatDateKey(selectedDate)} />
                 </div>
               </div>
             </div>

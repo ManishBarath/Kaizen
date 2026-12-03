@@ -1,14 +1,14 @@
 import { CalendarRange, Calendar, ChevronLeft, ChevronRight, Activity, StickyNote, LogOut } from 'lucide-react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
+import { endSession } from '../api/session';
 
 export const Sidebar = () => {
   const [isCollapsed, setIsCollapsed] = useState(true);
   const navigate = useNavigate();
 
   const handleLogout = () => {
-    localStorage.removeItem('USER_ID');
-    // Clear any other auth tokens here if needed
+    endSession();
     navigate('/auth');
   };
 

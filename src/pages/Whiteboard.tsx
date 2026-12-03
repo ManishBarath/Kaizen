@@ -23,6 +23,7 @@ const NOTE_COLORS = [
 export const Whiteboard = () => {
   const [notes, setNotes] = useState<StickyNote[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
@@ -31,27 +32,22 @@ export const Whiteboard = () => {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const userId = localStorage.getItem('USER_ID');
-    if (!userId) return;
-    
-    whiteboardApi.getNotes(userId)
+    whiteboardApi.getNotes()
       .then(res => {
         setNotes(res.data || []);
         setIsLoaded(true);
       })
       .catch(err => {
         console.error('Failed to load notes', err);
-        setIsLoaded(true);
+        // Leave isLoaded false: syncing an empty board would delete the saved notes.
+        setLoadFailed(true);
       });
   }, []);
 
   useEffect(() => {
     if (!isLoaded) return;
-    const userId = localStorage.getItem('USER_ID');
-    if (!userId) return;
-
     const timer = setTimeout(() => {
-      whiteboardApi.syncNotes({ userId, notes }).catch(err => {
+      whiteboardApi.syncNotes({ notes }).catch(err => {
         console.error('Failed to sync whiteboard', err);
       });
     }, 1000);
@@ -124,7 +120,8 @@ export const Whiteboard = () => {
               <div className="h-6 w-px bg-slate-200 dark:bg-slate-700"></div>
               <button
                 onClick={addNote}
-                className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700"
+                disabled={!isLoaded}
+                className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-700"
               >
                 <Plus className="h-4 w-4" />
                 New sticky
@@ -134,7 +131,7 @@ export const Whiteboard = () => {
 
           <div className="absolute bottom-6 left-6 z-20">
             <div className="rounded-2xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-500 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-              Tip: drag the background to pan
+              {loadFailed ? 'Could not load your notes. Reload the page to try again.' : 'Tip: drag the background to pan'}
             </div>
           </div>
 

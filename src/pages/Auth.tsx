@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authApi } from '../api/client';
+import { startSession } from '../api/session';
 import { LogIn, UserPlus, Flame, Loader2 } from 'lucide-react';
 import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
 
@@ -19,7 +20,7 @@ export const Auth = () => {
             const data = { token: response.credential, provider: 'Google' };
             const apiRes = await authApi.login(data);
             if (apiRes.data.isSuccess) {
-                localStorage.setItem('USER_ID', apiRes.data.userId);
+                startSession(apiRes.data.token);
                 navigate('/dashboard');
             } else {
                 setError(apiRes.data.errorMessage || 'Google Auth failed.');
@@ -43,8 +44,7 @@ export const Auth = () => {
                 : await authApi.register(data);
 
             if (response.data.isSuccess) {
-                // In future: Save genuine JWT to localStorage
-                localStorage.setItem('USER_ID', response.data.userId);
+                startSession(response.data.token);
                 navigate('/dashboard');
             }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any

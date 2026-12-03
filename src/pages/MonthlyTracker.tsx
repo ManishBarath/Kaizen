@@ -181,9 +181,7 @@ export const MonthlyTracker = () => {
 
   useEffect(() => {
     const savedNotes = localStorage.getItem(`NOTES_${currentYear}_${currentMonth}`);
-    if (savedNotes) {
-      setMonthlyNotes(savedNotes);
-    }
+    setMonthlyNotes(savedNotes ?? '');
   }, [currentYear, currentMonth]);
 
   const handleNotesChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -194,10 +192,7 @@ export const MonthlyTracker = () => {
 
   const fetchData = useCallback(async () => {
     try {
-      const userId = localStorage.getItem('USER_ID');
-      if (!userId) return;
-      
-      const { data: userHabits } = await habitApi.getUserHabits(userId);
+      const { data: userHabits } = await habitApi.getUserHabits();
       const dailyHabits = userHabits.filter((h: Habit) => h.frequency === 'Daily');
       const enrichedHabits: MonthlyHabitData[] = [];
       
@@ -251,9 +246,6 @@ export const MonthlyTracker = () => {
   }, [fetchData]);
 
   const handleToggleLog = async (habitId: string, day: number) => {
-    const userId = localStorage.getItem('USER_ID');
-    if (!userId) return;
-    
     const dateStr = new Date(currentYear, currentMonth, day).toISOString();
     
     // Find current status
@@ -278,7 +270,7 @@ export const MonthlyTracker = () => {
     }));
 
     try {
-      await scorecardApi.logScorecard({ habitId, userId, logDate: dateStr, completionStatus: newStatus });
+      await scorecardApi.logScorecard({ habitId, logDate: dateStr, completionStatus: newStatus });
       // we can optionally re-fetch here if needed
     } catch (error) {
       console.error('Error saving scorecard:', error);
@@ -289,16 +281,14 @@ export const MonthlyTracker = () => {
   // Generate chart data dynamic to month
   const handleAddNewHabit = async (e: React.FormEvent | React.KeyboardEvent) => {
     e.preventDefault();
-    const userId = localStorage.getItem('USER_ID');
-    if (!userId || !newHabitName.trim()) return;
+    if (!newHabitName.trim()) return;
 
     try {
       await habitApi.createHabit({
         name: newHabitName,
         description: '',
         frequency: 'Daily',
-        type: 'Good',
-        userId: userId
+        type: 'Positive'
       });
       setNewHabitName('');
       void fetchData(); // Refresh table

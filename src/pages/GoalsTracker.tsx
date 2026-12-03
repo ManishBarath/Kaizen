@@ -43,10 +43,7 @@ export const GoalsTracker = () => {
 
   const fetchData = useCallback(async () => {
     try {
-      const userId = localStorage.getItem('USER_ID');
-      if (!userId) return;
-
-      const { data: userHabits } = await habitApi.getUserHabits(userId);
+      const { data: userHabits } = await habitApi.getUserHabits();
       const weeklyHabits = userHabits.filter((h: Habit) => h.frequency === 'Weekly');
 
       const logPromises = weeklyHabits.map((h: Habit) => scorecardApi.getHabitScorecard(h.id));
@@ -119,9 +116,6 @@ export const GoalsTracker = () => {
 
   const saveRowToBackend = async (row: WeeklyRow) => {
     if (!row.action.trim()) return row; // Don't save empty rows
-    const userId = localStorage.getItem('USER_ID');
-    if (!userId) return row;
-
     try {
       setIsSaving(true);
       if (row.isBackend) {
@@ -133,7 +127,6 @@ export const GoalsTracker = () => {
         return row;
       } else {
         const res = await habitApi.createHabit({
-          userId: userId,
           name: row.action.trim(),
           description: row.goal ? `Goal:${row.goal}` : '',
           frequency: 'Weekly',
@@ -184,9 +177,6 @@ export const GoalsTracker = () => {
 
     if (!row || !row.isBackend) return; // Cannot check an empty unsaved row
 
-    const userId = localStorage.getItem('USER_ID');
-    if (!userId) return;
-
     const existingLog = row.logs[dayIndex];
     const newStatus = existingLog?.completionStatus === 'Completed' ? 'Skipped' : 'Completed';
     const logDate = getDateForDayIndex(dayIndex).toISOString();
@@ -209,7 +199,6 @@ export const GoalsTracker = () => {
     try {
       await scorecardApi.logScorecard({
         habitId: row!.id,
-        userId: userId,
         logDate: logDate,
         completionStatus: newStatus
       });
