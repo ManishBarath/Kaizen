@@ -16,7 +16,7 @@ export const Quotex = () => {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [date, setDate] = useState(today);
-  const [amount, setAmount] = useState('');
+  const [capital, setCapital] = useState('');
   const [deposit, setDeposit] = useState('');
   const [editing, setEditing] = useState(false);
   const [goal, setGoal] = useState<string | null>(null); // null until the user starts typing
@@ -56,12 +56,6 @@ export const Quotex = () => {
     if (await run(() => quotexApi.saveAccount(Number(invested), Number(startingBalance)))) setEditing(false);
   };
 
-  const logResult = async (sign: 1 | -1) => {
-    const value = Math.abs(Number(amount));
-    if (!value) return;
-    if (await run(() => quotexApi.addEntry({ date, type: 'result', amount: sign * value }))) setAmount('');
-  };
-
   const addDeposit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (await run(() => quotexApi.addEntry({ date: today, type: 'deposit', amount: Number(deposit) }))) setDeposit('');
@@ -83,6 +77,15 @@ export const Quotex = () => {
   if (!data) return <div className="page">{header}{alert || <p className="text-sm text-muted">Loading…</p>}</div>;
 
   const s = quotexSummary(data, today);
+  // Profit or loss is the gap between the entered capital and the balance at the end of the chosen date.
+  const balanceThen = s.days.find((d) => d.date <= date)?.end ?? data.account?.startingBalance ?? 0;
+  const change = capital === '' ? 0 : Math.round((Number(capital) - balanceThen) * 100) / 100;
+
+  const logCapital = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!change) return;
+    if (await run(() => quotexApi.addEntry({ date, type: 'result', amount: change }))) setCapital('');
+  };
 
   const accountForm = (
     <form onSubmit={saveAccount} className="card grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
@@ -136,16 +139,20 @@ export const Quotex = () => {
           {' · '}{s.today.met ? 'goal reached' : `${money(s.todayRemaining)} to go`}
         </p>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-[auto_1fr_auto_auto] sm:items-end">
+        <form onSubmit={logCapital} className="mt-4 grid gap-3 sm:grid-cols-[auto_1fr_auto] sm:items-end">
           <label className="text-sm font-medium">Date
             <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value || today)} className="field mt-1 block w-full" />
           </label>
-          <label className="text-sm font-medium">Amount
-            <input type="number" min={0} step="0.01" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className="field mt-1 block w-full" />
+          <label className="text-sm font-medium">Current capital
+            <input type="number" min={0} step="0.01" required inputMode="decimal" value={capital} onChange={(e) => setCapital(e.target.value)} className="field mt-1 block w-full" />
           </label>
-          <button type="button" disabled={saving || !Number(amount)} onClick={() => logResult(1)} className="btn btn-primary">Log profit</button>
-          <button type="button" disabled={saving || !Number(amount)} onClick={() => logResult(-1)} className="btn text-danger">Log loss</button>
-        </div>
+          <button type="submit" disabled={saving || !change} className="btn btn-primary">{change > 0 ? 'Log profit' : change < 0 ? 'Log loss' : 'Log'}</button>
+        </form>
+        {capital !== '' && (
+          <p aria-live="polite" className={`mt-2 text-sm ${change < 0 ? 'text-danger' : 'text-muted'}`}>
+            {change ? `${change > 0 ? 'Profit' : 'Loss'} ${signed(change)} from ${money(balanceThen)}` : `No change from ${money(balanceThen)}`}
+          </p>
+        )}
       </section>
 
       <form onSubmit={addDeposit} className="card grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
