@@ -39,7 +39,7 @@ export interface Task {
 export interface QuotexEntry {
     id: string;
     date: string;
-    type: 'result' | 'deposit';
+    type: 'result' | 'deposit' | 'withdrawal';
     amount: number;
 }
 

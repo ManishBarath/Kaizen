@@ -18,6 +18,7 @@ export const Quotex = () => {
   const [date, setDate] = useState(today);
   const [capital, setCapital] = useState('');
   const [deposit, setDeposit] = useState('');
+  const [withdrawal, setWithdrawal] = useState('');
   const [editing, setEditing] = useState(false);
   const [goal, setGoal] = useState<string | null>(null); // null until the user starts typing
   const [invested, setInvested] = useState('');
@@ -59,6 +60,11 @@ export const Quotex = () => {
   const addDeposit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (await run(() => quotexApi.addEntry({ date: today, type: 'deposit', amount: Number(deposit) }))) setDeposit('');
+  };
+
+  const addWithdrawal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (await run(() => quotexApi.addEntry({ date: today, type: 'withdrawal', amount: -Math.abs(Number(withdrawal)) }))) setWithdrawal('');
   };
 
   const saveGoal = async (e: React.FormEvent) => {
@@ -105,6 +111,7 @@ export const Quotex = () => {
     ['Current balance', money(s.balance)],
     ['Total invested', money(s.invested)],
     ['Yet to reach invested', money(s.toRecover)],
+    ...(s.withdrawn > 0 ? [['Total withdrawn', money(s.withdrawn)]] : []),
     [`Winning days needed at ${s.goalPercent}%`, s.daysNeeded === null ? '–' : String(s.daysNeeded)],
   ];
   const progress = s.today.target > 0 ? Math.min(100, Math.max(0, (s.today.result / s.today.target) * 100)) : 0;
@@ -162,6 +169,13 @@ export const Quotex = () => {
         <button type="submit" disabled={saving} className="btn">Add investment</button>
       </form>
 
+      <form onSubmit={addWithdrawal} className="card grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+        <label className="text-sm font-medium">Withdraw money (lowers balance, counts as recovered)
+          <input type="number" min={0.01} max={Math.max(0.01, s.balance)} step="0.01" required value={withdrawal} onChange={(e) => setWithdrawal(e.target.value)} className="field mt-1 block w-full" />
+        </label>
+        <button type="submit" disabled={saving} className="btn">Withdraw</button>
+      </form>
+
       <h2 className="font-semibold">Daily history</h2>
       {s.days.length === 0 && <p className="text-sm text-muted">Nothing logged yet.</p>}
       {s.days.map((day) => (
@@ -178,7 +192,7 @@ export const Quotex = () => {
           <ul className="mt-2">
             {data.entries.filter((e) => e.date === day.date).map((entry) => (
               <li key={entry.id} className="flex items-center justify-between border-t border-line py-1 text-sm">
-                <span>{entry.type === 'deposit' ? 'Investment' : entry.amount > 0 ? 'Profit' : 'Loss'} <span className={entry.amount < 0 ? 'text-danger' : ''}>{signed(entry.amount)}</span></span>
+                <span>{entry.type === 'deposit' ? 'Investment' : entry.type === 'withdrawal' ? 'Withdrawal' : entry.amount > 0 ? 'Profit' : 'Loss'} <span className={entry.amount < 0 ? 'text-danger' : ''}>{signed(entry.amount)}</span></span>
                 <button className="icon-btn hover:text-danger" aria-label={`Delete entry ${signed(entry.amount)} on ${day.date}`} onClick={() => { if (window.confirm('Delete this entry?')) void run(() => quotexApi.removeEntry(entry.id)); }}><Trash2 className="h-4 w-4" /></button>
               </li>
             ))}
