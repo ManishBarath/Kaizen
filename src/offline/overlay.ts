@@ -62,12 +62,7 @@ export const applyChange = (key: string, data: any, change: Change): any => { //
         else delete next[a];
         return next;
     }
-    if (resource === '/quotex' && root === 'quotex') {
-        if (a === 'account') return { ...data, account: { dailyGoalPercent: 8, ...data.account, ...body } };
-        if (a === 'goal') return { ...data, account: data.account && { ...data.account, dailyGoalPercent: body!.percent } };
-        if (method === 'delete') return { ...data, entries: without(data.entries, b) };
-        return { ...data, entries: upsert(data.entries, body!) };
-    }
+   
     return data;
 };
 

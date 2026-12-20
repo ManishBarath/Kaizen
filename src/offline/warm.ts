@@ -1,4 +1,4 @@
-import { challengeApi, goalApi, habitApi, journalApi, quotexApi, scorecardApi, settingsApi, taskApi, whiteboardApi } from '../api/client';
+import { challengeApi, goalApi, habitApi, journalApi, scorecardApi, settingsApi, taskApi, whiteboardApi } from '../api/client';
 import type { Habit } from '../types';
 import { addDays, toKey } from '../utils';
 import { flush } from './offline';
@@ -20,7 +20,6 @@ export const prepareOffline = async () => {
             goalApi.getUserGoals(),
             settingsApi.getAll(),
             whiteboardApi.getNotes(),
-            quotexApi.get(),
             ...Array.from({ length: 15 }, (_, i) => journalApi.getEntry(addDays(today, i - 7))),
         ]);
     } catch {

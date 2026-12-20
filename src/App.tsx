@@ -11,7 +11,6 @@ import { getToken } from './api/session';
 import { AppShell } from './components/AppShell';
 import { Today } from './pages/Today';
 import { Challenges } from './pages/Challenges';
-import { Quotex } from './pages/Quotex';
 import { Account } from './pages/Account';
 import { Progress } from './pages/Progress';
 import { ResetPassword } from './pages/ResetPassword';
@@ -49,7 +48,6 @@ function App() {
             <Route path="/goals" element={<Goals />} />
             <Route path="/review" element={<Review />} />
             <Route path="/whiteboard" element={<Whiteboard />} />
-            <Route path="/quotex" element={<Quotex />} />
             <Route path="/account" element={<Account />} />
             <Route path="/progress" element={<Progress />} />
           </Route>

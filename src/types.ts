@@ -36,17 +36,6 @@ export interface Task {
     repeat: string;
 }
 
-export interface QuotexEntry {
-    id: string;
-    date: string;
-    type: 'result' | 'deposit' | 'withdrawal';
-    amount: number;
-}
-
-export interface QuotexData {
-    account: { invested: number; startingBalance: number; dailyGoalPercent: number } | null;
-    entries: QuotexEntry[];
-}
 
 export interface Challenge {
     id: string;

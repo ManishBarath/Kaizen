@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { endSession, getToken } from './session';
 import { flush, offlineAdapter, reconnected, setSender } from '../offline/offline';
-import type { Challenge, Goal, QuotexData, QuotexEntry, Task } from '../types';
+import type { Challenge, Goal,  Task } from '../types';
 
 const api = axios.create({
     baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5181/api', // .NET API URL
@@ -119,10 +119,3 @@ export const challengeApi = {
     remove: (id: string) => api.delete(`/challenges/${id}`),
 };
 
-export const quotexApi = {
-    get: () => api.get<QuotexData>('/quotex'),
-    saveAccount: (invested: number, startingBalance: number) => api.put('/quotex/account', { invested, startingBalance }),
-    setGoal: (percent: number) => api.put('/quotex/goal', { percent }),
-    addEntry: (data: Omit<QuotexEntry, 'id'>) => api.post('/quotex/entries', data),
-    removeEntry: (id: string) => api.delete(`/quotex/entries/${id}`),
-};

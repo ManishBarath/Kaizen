@@ -8,7 +8,7 @@ type Queued = Change & { opId: string; failures: number };
 
 const network = axios.getAdapter(['xhr', 'fetch']);
 const BYPASS = ['/auth', '/account'];
-const CREATES = ['/tasks', '/habits', '/goals', '/challenges', '/quotex/entries'];
+const CREATES = ['/tasks', '/habits', '/goals', '/challenges', ];
 
 const userId = () => {
     try {
